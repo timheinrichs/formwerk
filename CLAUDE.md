@@ -23,7 +23,10 @@ Vor jedem Commit müssen `composer test`, `composer lint`, `npm run lint:js` und
 - `src/Forms/`: reine Logik (Schema, Validator, Placeholders, SpamGuard) plus FormRepository (Post-Type
   `formwerk_form`, JSON in Post-Meta). Formularart in `settings.type` (`simple`/`steps`), Schritte in
   `_formwerk_steps` (`{id, title}`), jedes Feld hat `step`; `Schema::normalize()` sortiert nach Schritten, Zeilen
-  gehen nie über Schrittgrenzen. Prüfung pro Schritt: `POST formwerk/v1/forms/{id}/check` (`Handler::check()`). `src/Submissions/`: Store (eigene Tabelle), Handler (einziger Weg jeder
+  gehen nie über Schrittgrenzen. Felder und Schritte haben `conditions` (`{mode: all|any, rules: [{field: <Feld-ID>,
+  op, value}]}`); Auswertung in `Conditions` (PHP) und `assets/src/shared/conditions.js` (Formular + Vorschau),
+  beide müssen gleich rechnen. Regeln zeigen nur auf frühere Felder; Ausgeblendetes ist nie Pflicht und wird nicht
+  gespeichert. Prüfung pro Schritt: `POST formwerk/v1/forms/{id}/check` (`Handler::check()`). `src/Submissions/`: Store (eigene Tabelle), Handler (einziger Weg jeder
   Einsendung: Token → Validierung → Spam → Dedupe → Limits → speichern → Benachrichtigung → Bestätigung mit
   eigener Link-Prüfung und Grenzen), Notifier, RateLimiter, Retention (Cron), Privacy, CsvExport.
   `src/I18n/Wpml.php`: String-Pakete pro Formular, ohne WPML ein No-op.

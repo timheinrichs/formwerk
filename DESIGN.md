@@ -75,6 +75,12 @@ damit iOS beim Fokus nicht zoomt.
 - **Frontend, Schritte:** ohne JS alle Schritte als `fieldset` mit `legend` untereinander. Mit JS eine Zeile
   „Schritt 2 von 3: Kurs“ (bekommt beim Wechsel den Fokus), nur der aktuelle Schritt, Buttons „Zurück“ und
   „Weiter“, auf dem letzten Schritt „Absenden“. Der Fortschrittsbalken gehört nur zum eigenen Stil.
+- **Bedingungen:** in den Feldeinstellungen ein Abschnitt „Bedingung“ mit Schalter, darunter pro Regel ein
+  gerahmter Block (Feld, Vergleich, Wert, „Regel entfernen“), bei mehreren Regeln „Zeigen, wenn alle / mindestens
+  eine“. Ungültige Regeln bekommen den roten Rand mit Text direkt am Block. Im Schrittbereich ein eingeklappter
+  Knopf „Bedingung: immer gezeigt“; Karten bedingter Felder tragen „· bedingt“. Im Frontend verschwinden
+  ausgeblendete Felder ohne Animation und ohne Fokuswechsel, eine höfliche Live-Region sagt „Weitere Felder: …“.
+  Ohne JS steht unter dem Label kursiv „Nur nötig, wenn …“.
 - **Backend, Listen und Einstellungen:** Standardseiten von wp-admin (`.wrap`, Seitentitel, `WP_List_Table`).
 - **Backend, schmal:** Unter 782px rückt die Seitenspalte unter die Feldliste; die Auswahl eines Felds scrollt zu
   seinen Einstellungen. Tabellen werden zu gestapelten Karten mit Spaltennamen. Nichts scrollt horizontal, außer

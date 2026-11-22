@@ -74,7 +74,8 @@ formwerk macht Datenverlust durch Fehlkonfiguration unmöglich, statt davor zu w
 - **Begriffe:** „Formular“, „Feld“, „Einsendung“, „Benachrichtigung“ (Mail an die Website), „Bestätigung“ (Mail an
   die einsendende Person), „Platzhalter“.
 - **Formulare in Schritten** (seit 0.5.0): Weiter/Zurück mit Prüfung pro Schritt; ohne JS alle Schritte untereinander.
-  Bedingte Felder folgen in 0.6.0.
+- **Bedingungen** (seit 0.6.0): Felder und Schritte nur zeigen, wenn frühere Antworten passen (mehrere Regeln,
+  „alle“ oder „mindestens eine“). Ausgeblendetes ist nie Pflicht und wird weder gespeichert noch gemailt.
 - **Nicht in v1:** Datei-Uploads, Zahlungen.
 - **Lizenz:** GPL-2.0-or-later (bestätigt am 2026-11-12).
 - **Offen:** Welche Rolle neben Administrator*innen Formulare bearbeiten und Einsendungen sehen darf.

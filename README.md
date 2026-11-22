@@ -100,7 +100,8 @@ without the plugin.
 6. **Save form**, then add the block **Formwerk form** to a page, or paste the shortcode `[formwerk id="…"]`.
 
 Saving is blocked while something would break the form: a missing name or recipient, a field without label or
-options, a step without a field to fill in, or a placeholder that matches no field. The message names each point and
+options, a step without a field to fill in, a condition that looks at a field it cannot use, or a placeholder that
+matches no field. The message names each point and
 takes you to it.
 
 ### Forms in steps
@@ -109,6 +110,20 @@ Visitors see "Step 1 of 3: About you" and the fields of that step. **Next** asks
 complete, with the same messages as on sending, and stays on the step until it is; nothing is stored yet. **Back**
 keeps everything entered. If sending finds a mistake in an earlier step, the form opens that step. Without
 JavaScript, all steps appear one below the other and the form is sent as one page.
+
+### Conditions
+
+Every field (also a heading or note) and every step except the first can be shown only under a condition, for
+example "Days" only when "Course" is "Advanced". A condition has one or more rules, and either all of them or at
+least one must apply. A rule compares an earlier answer: *is*, *is not*, *contains* (for checkboxes: *has chosen*),
+*is filled in*, *is empty*, and for numbers and dates *greater/after* and *less/before*. Rules only look at fields
+that come before, for a step at fields of earlier steps, so conditions never depend on each other in a circle.
+
+A hidden field is never required, and its answer is neither stored nor sent; `{all_fields}` lists only what the
+visitor saw. A rule that looks at a hidden field sees an empty answer. Steps that a condition hides are skipped and
+not counted. Without JavaScript every field is shown with a short sentence that says when it is needed, and the
+server applies the same rules when the form is sent. Removing a field also removes the rules about it; **Undo**
+brings both back.
 
 ### Placeholders
 
