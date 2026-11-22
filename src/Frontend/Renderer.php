@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace Formwerk\Frontend;
 
+use Formwerk\Forms\Conditions;
+
 /**
  * Prints a form that works without JavaScript and is usable with keyboard and screen reader:
  * real labels, errors tied to their field, and a summary that links to each problem.
@@ -42,7 +44,7 @@ final class Renderer {
 
 		$steps = self::steps( $form );
 		$html  = sprintf(
-			'<form class="%1$s" id="%2$s" method="post" action="%3$s" novalidate data-formwerk-form="%4$d" data-formwerk-api="%5$s" data-formwerk-sending="%6$s"%7$s>',
+			'<form class="%1$s" id="%2$s" method="post" action="%3$s" novalidate data-formwerk-form="%4$d" data-formwerk-api="%5$s" data-formwerk-sending="%6$s"%7$s%8$s>',
 			esc_attr( $classes . ( array() !== $steps ? ' formwerk-form--steps' : '' ) ),
 			esc_attr( $dom_id ),
 			esc_url( admin_url( 'admin-post.php' ) ),
@@ -59,7 +61,11 @@ final class Renderer {
 				esc_attr__( 'Step %1$s of %2$s: %3$s', 'formwerk' ),
 				esc_attr__( 'Checking…', 'formwerk' ),
 				esc_attr__( 'Please check the marked fields before you go on.', 'formwerk' )
-			)
+			),
+			self::has_conditions( $form )
+				/* translators: %s: labels of fields that just appeared, separated by commas. */
+				? ' data-formwerk-shown="' . esc_attr__( 'More fields: %s', 'formwerk' ) . '"'
+				: ''
 		);
 
 		$html .= $this->summary( $dom_id, (string) ( $state['message'] ?? '' ), $errors, $form['fields'] );
@@ -83,20 +89,23 @@ final class Renderer {
 			esc_html__( 'Please leave this field empty', 'formwerk' )
 		);
 
-		$html .= '<div class="formwerk-form__fields">';
-		$open  = null;
+		$html      .= '<div class="formwerk-form__fields">';
+		$open       = null;
+		$step_rules = array_column( $form['steps'] ?? array(), 'conditions', 'id' );
 		foreach ( $form['fields'] as $field ) {
 			if ( array() !== $steps && $field['step'] !== $open ) {
 				// Each step is a group of its own; without the script they simply follow each other.
 				$html .= ( null === $open ? '' : '</fieldset>' ) . sprintf(
-					'<fieldset class="formwerk-step" id="%1$s-step-%2$s" data-formwerk-step="%2$s"><legend class="formwerk-step__title">%3$s</legend>',
+					'<fieldset class="formwerk-step" id="%1$s-step-%2$s" data-formwerk-step="%2$s"%4$s><legend class="formwerk-step__title">%3$s</legend>%5$s',
 					esc_attr( $dom_id ),
 					esc_attr( (string) $field['step'] ),
-					self::e( $steps[ $field['step'] ] )
+					self::e( $steps[ $field['step'] ] ),
+					self::condition_attribute( $step_rules[ $field['step'] ] ?? array(), $form['fields'] ),
+					self::condition_hint( $step_rules[ $field['step'] ] ?? array(), $form['fields'], true )
 				);
 				$open  = $field['step'];
 			}
-			$html .= $this->field( $dom_id, $field, $values[ $field['name'] ] ?? null, (string) ( $errors[ $field['name'] ] ?? '' ) );
+			$html .= $this->field( $dom_id, $field, $values[ $field['name'] ] ?? null, (string) ( $errors[ $field['name'] ] ?? '' ), $form['fields'] );
 		}
 		$html .= null === $open ? '' : '</fieldset>';
 		$html .= '</div>';
@@ -128,6 +137,156 @@ final class Renderer {
 		}
 
 		return $titles;
+	}
+
+	/**
+	 * Whether any field or step of the form has a condition.
+	 *
+	 * @param array<string, mixed> $form Form.
+	 */
+	private static function has_conditions( array $form ): bool {
+		foreach ( array_merge( $form['fields'], $form['steps'] ?? array() ) as $item ) {
+			if ( Conditions::is_set( $item['conditions'] ?? null ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The rules of a condition for the form script: which field (by name and type) is compared
+	 * how. '' when there is no condition.
+	 *
+	 * @param mixed                            $condition Clean condition.
+	 * @param array<int, array<string, mixed>> $fields    Fields of the form.
+	 */
+	private static function condition_attribute( $condition, array $fields ): string {
+		if ( ! Conditions::is_set( $condition ) ) {
+			return '';
+		}
+		$by_id = array_column( $fields, null, 'id' );
+		$rules = array();
+		foreach ( $condition['rules'] as $rule ) {
+			if ( isset( $by_id[ $rule['field'] ] ) ) {
+				$rules[] = array(
+					'name'  => (string) $by_id[ $rule['field'] ]['name'],
+					'type'  => (string) $by_id[ $rule['field'] ]['type'],
+					'op'    => (string) $rule['op'],
+					'value' => (string) $rule['value'],
+				);
+			}
+		}
+
+		// Escaped like the options themselves, so a rule value matches the option a visitor picks.
+		return ' data-formwerk-if="' . self::e(
+			(string) wp_json_encode(
+				array(
+					'mode'  => $condition['mode'],
+					'rules' => $rules,
+				)
+			)
+		) . '"';
+	}
+
+	/**
+	 * A sentence that says when a field or step is needed. Without the script every field is
+	 * shown, so people read this instead; the script hides it.
+	 *
+	 * @param mixed                            $condition Clean condition.
+	 * @param array<int, array<string, mixed>> $fields    Fields of the form.
+	 * @param bool                             $for_step  Whether the condition belongs to a step.
+	 */
+	private static function condition_hint( $condition, array $fields, bool $for_step ): string {
+		$text = self::describe( $condition, $fields, $for_step );
+
+		return '' === $text ? '' : '<p class="formwerk-field__condition" data-formwerk-condition-hint>' . self::e( $text ) . '</p>';
+	}
+
+	/**
+	 * Describes a condition in words: Only needed if “Course” is “Advanced”.
+	 *
+	 * @param mixed                            $condition Clean condition.
+	 * @param array<int, array<string, mixed>> $fields    Fields of the form.
+	 * @param bool                             $for_step  Whether the condition belongs to a step.
+	 */
+	public static function describe( $condition, array $fields, bool $for_step = false ): string {
+		if ( ! Conditions::is_set( $condition ) ) {
+			return '';
+		}
+		$by_id = array_column( $fields, null, 'id' );
+		$parts = array();
+		foreach ( $condition['rules'] as $rule ) {
+			$source = $by_id[ $rule['field'] ] ?? null;
+			if ( null === $source ) {
+				continue;
+			}
+			$type  = (string) $source['type'];
+			$label = rtrim( (string) $source['label'], " \t.:!?" );
+			$value = (string) $rule['value'];
+			$index = array_search( $value, $source['options'] ?? array(), true );
+			if ( false !== $index && isset( $source['option_labels'][ $index ] ) ) {
+				$value = (string) $source['option_labels'][ $index ];
+			} elseif ( 'date' === $type && '' !== $value ) {
+				$value = (string) mysql2date( (string) get_option( 'date_format' ), $value );
+			}
+
+			switch ( $rule['op'] ) {
+				case 'is':
+					/* translators: 1: label of a form field, 2: an answer. */
+					$parts[] = sprintf( __( '“%1$s” is “%2$s”', 'formwerk' ), $label, $value );
+					break;
+				case 'is_not':
+					/* translators: 1: label of a form field, 2: an answer. */
+					$parts[] = sprintf( __( '“%1$s” is not “%2$s”', 'formwerk' ), $label, $value );
+					break;
+				case 'contains':
+					$parts[] = 'checkboxes' === $type
+						/* translators: 1: label of a form field, 2: one of its options. */
+						? sprintf( __( '“%2$s” is chosen for “%1$s”', 'formwerk' ), $label, $value )
+						/* translators: 1: label of a form field, 2: a piece of text. */
+						: sprintf( __( '“%1$s” contains “%2$s”', 'formwerk' ), $label, $value );
+					break;
+				case 'filled':
+					$parts[] = 'consent' === $type
+						/* translators: %s: label of a checkbox. */
+						? sprintf( __( '“%s” is checked', 'formwerk' ), $label )
+						/* translators: %s: label of a form field. */
+						: sprintf( __( '“%s” is filled in', 'formwerk' ), $label );
+					break;
+				case 'empty':
+					$parts[] = 'consent' === $type
+						/* translators: %s: label of a checkbox. */
+						? sprintf( __( '“%s” is not checked', 'formwerk' ), $label )
+						/* translators: %s: label of a form field. */
+						: sprintf( __( '“%s” is empty', 'formwerk' ), $label );
+					break;
+				case 'greater':
+					$parts[] = 'date' === $type
+						/* translators: 1: label of a date field, 2: a date. */
+						? sprintf( __( '“%1$s” is after %2$s', 'formwerk' ), $label, $value )
+						/* translators: 1: label of a number field, 2: a number. */
+						: sprintf( __( '“%1$s” is greater than %2$s', 'formwerk' ), $label, $value );
+					break;
+				case 'less':
+					$parts[] = 'date' === $type
+						/* translators: 1: label of a date field, 2: a date. */
+						? sprintf( __( '“%1$s” is before %2$s', 'formwerk' ), $label, $value )
+						/* translators: 1: label of a number field, 2: a number. */
+						: sprintf( __( '“%1$s” is less than %2$s', 'formwerk' ), $label, $value );
+					break;
+			}//end switch
+		}//end foreach
+		if ( array() === $parts ) {
+			return '';
+		}
+		$joined = implode( 'any' === $condition['mode'] ? __( ' or ', 'formwerk' ) : __( ' and ', 'formwerk' ), $parts );
+
+		return $for_step
+			/* translators: %s: one or more conditions, like: “Course” is “Advanced”. */
+			? sprintf( __( 'This step is only needed if %s.', 'formwerk' ), $joined )
+			/* translators: %s: one or more conditions, like: “Course” is “Advanced”. */
+			: sprintf( __( 'Only needed if %s.', 'formwerk' ), $joined );
 	}
 
 	/**
@@ -177,21 +336,26 @@ final class Renderer {
 	/**
 	 * One field with label, help, control and error.
 	 *
-	 * @param string               $dom_id ID of the form element.
-	 * @param array<string, mixed> $field  Field definition.
-	 * @param mixed                $value  Value to show.
-	 * @param string               $error  Error message, '' when valid.
+	 * @param string                           $dom_id ID of the form element.
+	 * @param array<string, mixed>             $field  Field definition.
+	 * @param mixed                            $value  Value to show.
+	 * @param string                           $error  Error message, '' when valid.
+	 * @param array<int, array<string, mixed>> $fields All fields of the form, for conditions.
 	 */
-	private function field( string $dom_id, array $field, $value, string $error ): string {
-		$type    = (string) $field['type'];
-		$classes = 'formwerk-field formwerk-field--' . $type . ' formwerk-field--' . $field['width'] . ( '' !== $error ? ' formwerk-field--error' : '' );
+	private function field( string $dom_id, array $field, $value, string $error, array $fields ): string {
+		$type      = (string) $field['type'];
+		$classes   = 'formwerk-field formwerk-field--' . $type . ' formwerk-field--' . $field['width'] . ( '' !== $error ? ' formwerk-field--error' : '' );
+		$condition = self::condition_attribute( $field['conditions'] ?? array(), $fields );
+		$hint      = self::condition_hint( $field['conditions'] ?? array(), $fields, false );
 
 		if ( 'heading' === $type ) {
 			return sprintf(
-				'<div class="%1$s">%2$s%3$s</div>',
+				'<div class="%1$s"%4$s>%2$s%5$s%3$s</div>',
 				esc_attr( $classes ),
 				'' !== $field['label'] ? '<h3 class="formwerk-field__heading">' . self::e( (string) $field['label'] ) . '</h3>' : '',
-				'' !== $field['content'] ? '<p class="formwerk-field__text">' . nl2br( self::e( (string) $field['content'] ) ) . '</p>' : ''
+				'' !== $field['content'] ? '<p class="formwerk-field__text">' . nl2br( self::e( (string) $field['content'] ) ) . '</p>' : '',
+				$condition,
+				$hint
 			);
 		}
 
@@ -203,7 +367,8 @@ final class Renderer {
 		$required = $field['required'] ? ' <span class="formwerk-field__required">' . esc_html__( '(required)', 'formwerk' ) . '</span>' : '';
 		$help     = '' !== $help_id ? sprintf( '<p class="formwerk-field__help" id="%s">%s</p>', esc_attr( $help_id ), self::e( (string) $field['help'] ) ) : '';
 		$error_el = sprintf( '<p class="formwerk-field__error" id="%s"%s>%s</p>', esc_attr( $error_id ), '' === $error ? ' hidden' : '', esc_html( $error ) );
-		$wrapper  = sprintf( ' data-formwerk-name="%s"', esc_attr( (string) $field['name'] ) );
+		$wrapper  = sprintf( ' data-formwerk-name="%s"', esc_attr( (string) $field['name'] ) ) . $condition;
+		$help     = $hint . $help;
 
 		$describedby = trim( $help_id . ' ' . ( '' !== $error ? $error_id : '' ) );
 		$described   = ( '' !== $describedby ? ' aria-describedby="' . esc_attr( $describedby ) . '"' : '' )

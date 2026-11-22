@@ -69,6 +69,21 @@ export function setupSteps( form, { check, show, clear } ) {
 	let current = 0;
 	let checking = false;
 
+	// Steps a condition hides are skipped and not counted.
+	const isOn = ( step ) => ! step.hasAttribute( 'data-formwerk-off' );
+	const after = ( index ) =>
+		steps.findIndex(
+			( step, position ) => position > index && isOn( step )
+		);
+	const before = ( index ) => {
+		for ( let position = index - 1; position >= 0; position-- ) {
+			if ( isOn( steps[ position ] ) ) {
+				return position;
+			}
+		}
+		return -1;
+	};
+
 	const namesOf = ( step ) =>
 		[ ...step.querySelectorAll( '[data-formwerk-name]' ) ].map(
 			( field ) => field.dataset.formwerkName
@@ -86,19 +101,21 @@ export function setupSteps( form, { check, show, clear } ) {
 		steps.forEach( ( step, position ) => {
 			step.hidden = position !== current;
 		} );
-		const last = current === steps.length - 1;
-		back.hidden = current === 0;
+		const last = after( current ) === -1;
+		back.hidden = before( current ) === -1;
 		next.hidden = last;
 		submit.hidden = ! last;
 		const title =
 			steps[ current ].querySelector( '.formwerk-step__title' )
 				?.textContent || '';
+		const shown = steps.filter( isOn );
+		const position = Math.max( 0, shown.indexOf( steps[ current ] ) ) + 1;
 		label.textContent = format( data.formwerkProgress, [
-			current + 1,
-			steps.length,
+			position,
+			shown.length,
 			title,
 		] );
-		fill.style.width = `${ ( ( current + 1 ) / steps.length ) * 100 }%`;
+		fill.style.width = `${ ( position / shown.length ) * 100 }%`;
 		if ( focus ) {
 			label.focus();
 		}
@@ -130,12 +147,14 @@ export function setupSteps( form, { check, show, clear } ) {
 			return;
 		}
 		// No answer (offline, server error): go on anyway. The check when sending counts.
-		go( from + 1 );
+		if ( after( from ) !== -1 ) {
+			go( after( from ) );
+		}
 	};
 
 	back.addEventListener( 'click', () => {
-		if ( ! checking ) {
-			go( current - 1 );
+		if ( ! checking && before( current ) !== -1 ) {
+			go( before( current ) );
 		}
 	} );
 	next.addEventListener( 'click', forward );
@@ -165,8 +184,15 @@ export function setupSteps( form, { check, show, clear } ) {
 	go( Math.max( 0, start ), { focus: false, keepStatus: true } );
 
 	return {
-		isLast: () => current === steps.length - 1,
+		isLast: () => after( current ) === -1,
 		forward,
+		// Conditions changed: the number of steps, and whether this one is the last, may differ.
+		refresh() {
+			const target = isOn( steps[ current ] )
+				? current
+				: before( current );
+			go( Math.max( 0, target ), { focus: false, keepStatus: true } );
+		},
 		// Shows the step that holds an element, e.g. a field named in the error summary.
 		reveal( element ) {
 			const index = steps.findIndex( ( step ) =>

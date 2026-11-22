@@ -5,6 +5,7 @@
  */
 import './frontend.scss';
 import { setupSteps } from './steps';
+import { setupConditions } from './conditions';
 
 // A page token older than this is replaced as soon as someone starts filling in the form.
 // Younger tokens stay: replacing them would restart the minimum time a person needs.
@@ -225,7 +226,14 @@ function enhance( form ) {
 			return null;
 		}
 	};
-	const steps = form.classList.contains( 'formwerk-form--steps' )
+	// Fields and steps that depend on earlier answers. Set up before the steps, so the
+	// step navigation starts with the right number of steps.
+	let steps = null;
+	setupConditions( form, {
+		clear: ( names ) => clearErrors( form, names ),
+		changed: () => steps?.refresh(),
+	} );
+	steps = form.classList.contains( 'formwerk-form--steps' )
 		? setupSteps( form, {
 				check,
 				show: ( errors ) =>
