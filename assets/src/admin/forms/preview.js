@@ -1,9 +1,11 @@
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
+import { visibility } from '../../shared/conditions';
 import { hasOptions } from './types';
 
-function Field( { field } ) {
+// Controls keep what is typed, so conditions can react to it.
+function Field( { field, value, onChange } ) {
 	const classes = `formwerk-field formwerk-field--${
 		field.type
 	} formwerk-field--${ field.width || 'full' }`;
@@ -36,7 +38,14 @@ function Field( { field } ) {
 		return (
 			<div className={ classes }>
 				<div className="formwerk-field__option">
-					<input type="checkbox" id={ id } />
+					<input
+						type="checkbox"
+						id={ id }
+						checked={ Boolean( value ) }
+						onChange={ ( event ) =>
+							onChange( event.target.checked )
+						}
+					/>
 					<label htmlFor={ id }>
 						{ field.label }
 						{ required }
@@ -63,6 +72,29 @@ function Field( { field } ) {
 							}
 							id={ `${ id }-${ index }` }
 							name={ id }
+							value={ option }
+							checked={
+								field.type === 'radio'
+									? value === option
+									: Array.isArray( value ) &&
+									  value.includes( option )
+							}
+							onChange={ ( event ) => {
+								if ( field.type === 'radio' ) {
+									onChange( option );
+									return;
+								}
+								const chosen = Array.isArray( value )
+									? value
+									: [];
+								onChange(
+									event.target.checked
+										? [ ...chosen, option ]
+										: chosen.filter(
+												( item ) => item !== option
+										  )
+								);
+							} }
 						/>
 						<label htmlFor={ `${ id }-${ index }` }>
 							{ option }
@@ -76,11 +108,21 @@ function Field( { field } ) {
 	let control;
 	if ( field.type === 'textarea' ) {
 		control = (
-			<textarea id={ id } rows={ 4 } placeholder={ field.placeholder } />
+			<textarea
+				id={ id }
+				rows={ 4 }
+				placeholder={ field.placeholder }
+				value={ value || '' }
+				onChange={ ( event ) => onChange( event.target.value ) }
+			/>
 		);
 	} else if ( hasOptions( field.type ) ) {
 		control = (
-			<select id={ id }>
+			<select
+				id={ id }
+				value={ value || '' }
+				onChange={ ( event ) => onChange( event.target.value ) }
+			>
 				<option value="">{ __( 'Please choose', 'formwerk' ) }</option>
 				{ options.map( ( option, index ) => (
 					<option key={ index }>{ option }</option>
@@ -97,6 +139,8 @@ function Field( { field } ) {
 						: 'text'
 				}
 				placeholder={ field.placeholder }
+				value={ value || '' }
+				onChange={ ( event ) => onChange( event.target.value ) }
 			/>
 		);
 	}
@@ -123,16 +167,26 @@ export default function Preview( {
 	submitLabel,
 } ) {
 	const [ current, setCurrent ] = useState( 0 );
+	const [ answers, setAnswers ] = useState( {} );
 	if ( fields.length === 0 ) {
 		return null;
 	}
 	const inSteps = Array.isArray( steps ) && steps.length > 1;
-	const index = inSteps ? Math.min( current, steps.length - 1 ) : 0;
-	const step = inSteps ? steps[ index ] : null;
-	const shown = inSteps
-		? fields.filter( ( field ) => field.step === step.id )
-		: fields;
-	const last = ! inSteps || index === steps.length - 1;
+	// Steps and fields that conditions hide are left out, as on the website.
+	const visible = visibility( fields, inSteps ? steps : null, answers );
+	const active = inSteps
+		? steps.filter( ( item ) => visible.steps[ item.id ] !== false )
+		: [];
+	const index = inSteps ? Math.min( current, active.length - 1 ) : 0;
+	const step = inSteps ? active[ index ] : null;
+	const shown = fields.filter(
+		( field ) =>
+			visible.fields[ field.id ] !== false &&
+			( ! inSteps || field.step === step.id )
+	);
+	const last = ! inSteps || index === active.length - 1;
+	const answer = ( id ) => ( value ) =>
+		setAnswers( ( given ) => ( { ...given, [ id ]: value } ) );
 
 	return (
 		<section
@@ -155,19 +209,24 @@ export default function Preview( {
 							/* translators: 1: number of the current step, 2: number of steps, 3: title of the step. */
 							__( 'Step %1$s of %2$s: %3$s', 'formwerk' ),
 							index + 1,
-							steps.length,
+							active.length,
 							step.title ||
 								sprintf(
 									/* translators: %d: number of the step. */
 									__( 'Step %d', 'formwerk' ),
-									index + 1
+									steps.indexOf( step ) + 1
 								)
 						) }
 					</p>
 				) }
 				<div className="formwerk-form__fields">
 					{ shown.map( ( field ) => (
-						<Field key={ field.id } field={ field } />
+						<Field
+							key={ field.id }
+							field={ field }
+							value={ answers[ field.id ] }
+							onChange={ answer( field.id ) }
+						/>
 					) ) }
 				</div>
 				<div className="formwerk-form__actions">

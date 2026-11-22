@@ -819,3 +819,67 @@ $error: #cc1818;
 		padding: 12px;
 	}
 }
+
+// Conditions: a toggle, then one bordered group per rule.
+.formwerk-field-settings__section {
+	margin: 24px 0 8px;
+	padding-top: 16px;
+	font-size: 13px;
+	border-top: 1px solid #dcdcde;
+}
+
+.formwerk-conditions {
+	display: grid;
+	gap: 12px;
+	margin-bottom: 16px;
+
+	> .components-button {
+		justify-self: start;
+	}
+}
+
+.formwerk-rule {
+	min-width: 0;
+	margin: 0;
+	padding: 8px 12px 12px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 2px;
+
+	&.has-error {
+		border-color: $error;
+		box-shadow: inset 4px 0 0 $error;
+	}
+
+	.formwerk-field-error {
+		margin: 8px 0 0;
+	}
+}
+
+.formwerk-rule__legend {
+	padding: 0 4px;
+	font-size: 11px;
+	font-weight: 500;
+	text-transform: uppercase;
+}
+
+.formwerk-rule__controls {
+	display: grid;
+	gap: 8px;
+}
+
+.formwerk-rule__remove.components-button {
+	margin-top: 8px;
+}
+
+.formwerk-step-area__condition {
+	margin: 0 0 12px;
+
+	> .components-button {
+		padding-left: 0;
+	}
+
+	.formwerk-conditions {
+		margin-top: 8px;
+	}
+}

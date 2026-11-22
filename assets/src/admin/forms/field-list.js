@@ -25,6 +25,10 @@ import {
 } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 
+import ConditionsEditor, {
+	hasConditions,
+	sourcesFor,
+} from './conditions-editor';
 import { moveField, moveToStep, stepMove } from './layout';
 import { FIELD_TYPES, hasValue, typeLabel } from './types';
 
@@ -132,6 +136,8 @@ function Row( {
 					{ field.width &&
 						field.width !== 'full' &&
 						` · ${ widthLabel( field.width ) }` }
+					{ hasConditions( field ) &&
+						` · ${ __( 'conditional', 'formwerk' ) }` }
 				</span>
 			</button>
 			<span className="formwerk-field-row__actions">
@@ -235,6 +241,10 @@ export default function FieldList( {
 	selectedId,
 	errorIds,
 	stepErrors = [],
+	stepConditionErrors = [],
+	openStepCondition = null,
+	onToggleStepCondition = () => {},
+	onStepCondition = () => {},
 	onSelect,
 	onChange,
 	onAdd,
@@ -534,6 +544,12 @@ export default function FieldList( {
 						( item ) => item.step === step.id
 					);
 					const name = stepTitle( step );
+					const conditionError = stepConditionErrors.find(
+						( item ) => item.step === step.id
+					);
+					const conditionOpen =
+						openStepCondition === step.id ||
+						Boolean( conditionError );
 					// Known before saving: a step needs a field to fill in, not only a heading.
 					const nothingToFill =
 						inStep.length > 0 &&
@@ -544,7 +560,7 @@ export default function FieldList( {
 						<section
 							key={ step.id }
 							className={ `formwerk-step-area${
-								error ? ' has-error' : ''
+								error || conditionError ? ' has-error' : ''
 							}` }
 							aria-labelledby={ `formwerk-step-${ step.id }-heading` }
 						>
@@ -657,6 +673,66 @@ export default function FieldList( {
 								>
 									{ error.message }
 								</p>
+							) }
+							{ stepIndex > 0 && (
+								<div className="formwerk-step-area__condition">
+									<Button
+										variant="tertiary"
+										icon={
+											conditionOpen
+												? 'arrow-up-alt2'
+												: 'arrow-down-alt2'
+										}
+										iconPosition="right"
+										aria-expanded={ conditionOpen }
+										aria-controls={ `formwerk-step-${ step.id }-condition-panel` }
+										onClick={ () =>
+											onToggleStepCondition( step.id )
+										}
+										__next40pxDefaultSize
+									>
+										{ hasConditions( step )
+											? __(
+													'Condition: shown only when its rules apply',
+													'formwerk'
+											  )
+											: __(
+													'Condition: always shown',
+													'formwerk'
+											  ) }
+									</Button>
+									{ conditionOpen && (
+										<div
+											id={ `formwerk-step-${ step.id }-condition-panel` }
+										>
+											<ConditionsEditor
+												id={ `formwerk-step-${ step.id }-condition` }
+												condition={ step.conditions }
+												sources={ sourcesFor(
+													fields,
+													null,
+													{
+														id: step.id,
+														index: stepIndex,
+													},
+													steps
+												) }
+												fields={ fields }
+												forStep
+												error={
+													conditionError?.message ||
+													''
+												}
+												onChange={ ( conditions ) =>
+													onStepCondition(
+														step.id,
+														conditions
+													)
+												}
+											/>
+										</div>
+									) }
+								</div>
 							) }
 							{ ! error && nothingToFill && (
 								<p className="formwerk-hint formwerk-step-area__warning">

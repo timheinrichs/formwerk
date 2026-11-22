@@ -7,6 +7,7 @@ import {
 } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 
+import ConditionsEditor, { sourcesFor } from './conditions-editor';
 import { WIDTHS } from './layout';
 import { AUTOCOMPLETE_OPTIONS, hasOptions, hasValue, typeLabel } from './types';
 
@@ -69,6 +70,7 @@ export default function FieldSettings( {
 	field,
 	error,
 	steps = null,
+	fields = [],
 	onChange,
 } ) {
 	if ( ! field ) {
@@ -90,6 +92,9 @@ export default function FieldSettings( {
 	);
 	const labelError = error?.code === 'label_required';
 	const optionsError = error?.code === 'options_required';
+	const conditionError = error?.code?.startsWith( 'condition_' )
+		? error.message
+		: '';
 
 	const errorHelp = ( message ) => (
 		<span className="formwerk-field-error">
@@ -290,6 +295,17 @@ export default function FieldSettings( {
 					) }
 				/>
 			) }
+			<h3 className="formwerk-field-settings__section">
+				{ __( 'Condition', 'formwerk' ) }
+			</h3>
+			<ConditionsEditor
+				id={ `formwerk-field-${ field.id }-condition` }
+				condition={ field.conditions }
+				sources={ sourcesFor( fields, field ) }
+				fields={ fields }
+				error={ conditionError }
+				onChange={ set( 'conditions' ) }
+			/>
 			{ hasValue( field.type ) && field.name && (
 				<p className="formwerk-hint">
 					{ __(

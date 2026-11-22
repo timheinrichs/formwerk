@@ -13,7 +13,7 @@ import {
 	TextareaControl,
 } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { describeError } from '../smtp/errors';
 import FieldList from './field-list';
@@ -92,6 +92,8 @@ export default function Builder( {
 	const [ notice, setNotice ] = useState( null );
 	const [ isSaving, setIsSaving ] = useState( false );
 	const [ selectedId, setSelectedId ] = useState( null );
+	// The step whose condition is unfolded in the field list.
+	const [ openStepCondition, setOpenStepCondition ] = useState( null );
 	const [ tab, setTab ] = useState( { name: 'fields', key: 0 } );
 	const [ panel, setPanel ] = useState( 'settings' );
 	const [ removed, setRemoved ] = useState( null );
@@ -326,6 +328,18 @@ export default function Builder( {
 		);
 	};
 
+	const setStepCondition = ( id, conditions ) => {
+		setSteps(
+			form.steps.map( ( step ) =>
+				step.id === id ? { ...step, conditions } : step
+			)
+		);
+		dropErrors(
+			( error ) =>
+				error.step === id && error.code.startsWith( 'condition_' )
+		);
+	};
+
 	const moveStep = ( id, direction ) => {
 		const from = form.steps.findIndex( ( step ) => step.id === id );
 		const to = from + direction;
@@ -437,10 +451,33 @@ export default function Builder( {
 	const removeField = ( id ) => {
 		const index = form.fields.findIndex( ( field ) => field.id === id );
 		const field = form.fields[ index ];
-		const fields = form.fields.filter( ( item ) => item.id !== id );
-		setFields( fields );
+		// Rules that look at the removed field go with it; undo brings them back.
+		const affected = [];
+		const strip = ( item ) => {
+			const rules = item.conditions?.rules || [];
+			if ( ! rules.some( ( rule ) => rule.field === id ) ) {
+				return item;
+			}
+			affected.push( { id: item.id, conditions: item.conditions } );
+			return {
+				...item,
+				conditions: {
+					...item.conditions,
+					rules: rules.filter( ( rule ) => rule.field !== id ),
+				},
+			};
+		};
+		const fields = form.fields
+			.filter( ( item ) => item.id !== id )
+			.map( strip );
+		const steps = ( form.steps || [] ).map( strip );
+		setForm( ( current ) => ( {
+			...current,
+			steps,
+			fields: arrange( fields, current, steps ),
+		} ) );
 		dropErrors( ( error ) => error.field === id );
-		setRemoved( { field, index } );
+		setRemoved( { field, index, affected } );
 		const next = fields[ index ] || fields[ index - 1 ];
 		if ( selectedId === id ) {
 			setSelectedId( next?.id || null );
@@ -451,7 +488,20 @@ export default function Builder( {
 				/* translators: %s: field label. */
 				__( 'Field “%s” removed.', 'formwerk' ),
 				field.label || __( '(no label)', 'formwerk' )
-			)
+			) +
+				( affected.length
+					? ' ' +
+					  sprintf(
+							/* translators: %d: number of fields or steps. */
+							_n(
+								'The rules about it were removed from %d condition.',
+								'The rules about it were removed from %d conditions.',
+								affected.length,
+								'formwerk'
+							),
+							affected.length
+					  )
+					: '' )
 		);
 	};
 
@@ -493,9 +543,24 @@ export default function Builder( {
 			setRemoved( null );
 			return;
 		}
-		const fields = [ ...form.fields ];
+		const conditions = new Map(
+			( removed.affected || [] ).map( ( item ) => [
+				item.id,
+				item.conditions,
+			] )
+		);
+		const restore = ( item ) =>
+			conditions.has( item.id )
+				? { ...item, conditions: conditions.get( item.id ) }
+				: item;
+		const fields = form.fields.map( restore );
 		fields.splice( removed.index, 0, removed.field );
-		setFields( fields );
+		const steps = ( form.steps || [] ).map( restore );
+		setForm( ( current ) => ( {
+			...current,
+			steps,
+			fields: arrange( fields, current, steps ),
+		} ) );
 		selectField( removed.field.id );
 		focusById( `formwerk-row-${ removed.field.id }` );
 		setRemoved( null );
@@ -542,11 +607,24 @@ export default function Builder( {
 		if ( error.field ) {
 			selectField( error.field );
 			target = `formwerk-field-${ error.field }-${
-				error.code === 'options_required' ? 'options' : 'label'
+				{
+					options_required: 'options',
+					condition_source: 'condition',
+					condition_op: 'condition',
+					condition_value: 'condition',
+					condition_option: 'condition',
+				}[ error.code ] || 'label'
 			}`;
 		} else if ( error.path === 'steps' ) {
+			if ( error.step && error.code.startsWith( 'condition_' ) ) {
+				setOpenStepCondition( error.step );
+			}
 			target = error.step
-				? `formwerk-step-${ error.step }-title`
+				? `formwerk-step-${ error.step }-${
+						error.code.startsWith( 'condition_' )
+							? 'condition'
+							: 'title'
+				  }`
 				: 'formwerk-type-0';
 		} else if ( error.path === 'fields' ) {
 			target = inSteps ? 'formwerk-add-step' : 'formwerk-add-field';
@@ -888,9 +966,30 @@ export default function Builder( {
 											stepErrors={ errors.filter(
 												( error ) =>
 													error.path === 'steps' &&
-													error.step
+													error.step &&
+													! error.code.startsWith(
+														'condition_'
+													)
+											) }
+											stepConditionErrors={ errors.filter(
+												( error ) =>
+													error.path === 'steps' &&
+													error.step &&
+													error.code.startsWith(
+														'condition_'
+													)
 											) }
 											onRenameStep={ renameStep }
+											openStepCondition={
+												openStepCondition
+											}
+											onToggleStepCondition={ ( id ) =>
+												setOpenStepCondition(
+													( open ) =>
+														open === id ? null : id
+												)
+											}
+											onStepCondition={ setStepCondition }
 											onMoveStep={ moveStep }
 											onRemoveStep={ removeStep }
 											onAddStep={ addStep }
@@ -974,6 +1073,7 @@ export default function Builder( {
 															? form.steps
 															: null
 													}
+													fields={ form.fields }
 													onChange={ updateField }
 												/>
 											</>
