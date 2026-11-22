@@ -190,6 +190,7 @@ final class FormRepository {
 		if ( 'steps' === $settings['type'] ) {
 			$errors = array_merge( $errors, self::step_errors( $steps, $schema['fields'] ) );
 		}
+		$errors = array_merge( $errors, Conditions::errors( $schema['fields'], $steps, 'steps' === $settings['type'] && array() !== $steps ) );
 
 		foreach ( array( 'to', 'subject', 'body' ) as $part ) {
 			$check_placeholders = 'to' !== $part;

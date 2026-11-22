@@ -75,7 +75,7 @@ final class Schema {
 	 *
 	 * @param mixed $raw Steps as sent by the builder.
 	 *
-	 * @return array<int, array{id: string, title: string}>
+	 * @return array<int, array{id: string, title: string, conditions: array<string, mixed>}>
 	 */
 	public static function steps( $raw ): array {
 		$steps = array();
@@ -90,8 +90,9 @@ final class Schema {
 			}
 			$ids[ $id ] = true;
 			$steps[]    = array(
-				'id'    => $id,
-				'title' => self::text( $item['title'] ?? '', 200 ),
+				'id'         => $id,
+				'title'      => self::text( $item['title'] ?? '', 200 ),
+				'conditions' => Conditions::clean( $item['conditions'] ?? null ),
 			);
 		}
 
@@ -160,6 +161,7 @@ final class Schema {
 				'width'        => 'full',
 				'step'         => is_string( $item['step'] ?? null ) && isset( $step_order[ $item['step'] ] ) ? $item['step'] : $first_step,
 				'autocomplete' => (string) preg_replace( '/[^a-z0-9 -]/', '', strtolower( self::text( $item['autocomplete'] ?? '', 60 ) ) ),
+				'conditions'   => Conditions::clean( $item['conditions'] ?? null ),
 			);
 
 			if ( '' === $field['label'] && ( 'heading' !== $type || '' === $field['content'] ) ) {

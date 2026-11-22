@@ -227,6 +227,14 @@ final class FormsController {
 				return __( 'A form can have at most 20 steps. Remove some steps.', 'formwerk' );
 			case 'step_empty':
 				return __( 'This step has no field to fill in. Move a field into it, or remove the step.', 'formwerk' );
+			case 'condition_source':
+				return __( 'A condition looks at a field that was removed or comes later. A condition can only use fields that come before; choose another field or remove the rule.', 'formwerk' );
+			case 'condition_op':
+				return __( 'A condition compares in a way that does not fit its field. Choose another comparison.', 'formwerk' );
+			case 'condition_value':
+				return __( 'A condition is missing the value to compare with. Enter it, or remove the rule.', 'formwerk' );
+			case 'condition_option':
+				return __( 'A condition uses an option that no longer exists. Choose one of the current options.', 'formwerk' );
 			case 'too_many_fields':
 				return __( 'A form can have at most 100 fields. Remove some fields.', 'formwerk' );
 			case 'mail_to_required':

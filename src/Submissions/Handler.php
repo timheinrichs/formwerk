@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace Formwerk\Submissions;
 
+use Formwerk\Forms\Conditions;
 use Formwerk\Forms\FormRepository;
 use Formwerk\Forms\Schema;
 use Formwerk\Forms\SpamGuard;
@@ -141,8 +142,10 @@ final class Handler {
 						'errors' => array(),
 					);
 				}
-				$fields = array_values( array_filter( $form['fields'], static fn( array $field ): bool => $step === $field['step'] ) );
-				$input  = isset( $request['fw'] ) && is_array( $request['fw'] ) ? $request['fw'] : array();
+				$input = isset( $request['fw'] ) && is_array( $request['fw'] ) ? $request['fw'] : array();
+				// Only the fields of this step that the answers so far show; a hidden step has none.
+				$shown  = Conditions::shown_fields( $form, Validator::validate( $form['fields'], $input )['values'] );
+				$fields = array_values( array_filter( $shown, static fn( array $field ): bool => $step === $field['step'] ) );
 				$errors = array();
 				foreach ( Validator::validate( $fields, $input )['errors'] as $name => $code ) {
 					foreach ( $fields as $field ) {
@@ -175,9 +178,11 @@ final class Handler {
 			return $this->result( self::FAILED, 404, __( 'This form no longer exists. Please reload the page.', 'formwerk' ) );
 		}
 		// What the visitor sees; $form itself stays in the default language for storing and the notification.
-		$shown  = $this->wpml->translate( $form );
-		$input  = isset( $request['fw'] ) && is_array( $request['fw'] ) ? $request['fw'] : array();
-		$result = Validator::validate( $form['fields'], $input );
+		$shown = $this->wpml->translate( $form );
+		$input = isset( $request['fw'] ) && is_array( $request['fw'] ) ? $request['fw'] : array();
+		// Fields hidden by a condition are not required, not stored and not sent.
+		$fields = Conditions::shown_fields( $form, Validator::validate( $form['fields'], $input )['values'] );
+		$result = Validator::validate( $fields, $input );
 		$values = $result['values'];
 		$token  = $request['formwerk_token'] ?? '';
 
@@ -189,7 +194,7 @@ final class Handler {
 		// Mistakes are shown before anything else, so nobody has to send the form twice to see them.
 		if ( array() !== $result['errors'] ) {
 			$errors = array();
-			foreach ( $form['fields'] as $field ) {
+			foreach ( $fields as $field ) {
 				if ( isset( $result['errors'][ $field['name'] ] ) ) {
 					$errors[ $field['name'] ] = Messages::for_error( $result['errors'][ $field['name'] ], $field );
 				}
@@ -228,7 +233,7 @@ final class Handler {
 		$page = self::is_own_url( $page ) ? $page : '';
 
 		$snapshot = array();
-		foreach ( $form['fields'] as $field ) {
+		foreach ( $fields as $field ) {
 			if ( Schema::has_value( $field['type'] ) ) {
 				$snapshot[] = array(
 					'name'  => $field['name'],
