@@ -36,7 +36,7 @@ use Formwerk\Smtp\TestMail;
  */
 final class Plugin {
 
-	public const VERSION = '0.5.1';
+	public const VERSION = '0.6.0-dev';
 
 	/**
 	 * Shared instance.
