@@ -5,6 +5,7 @@ import {
 	FormFileUpload,
 	Modal,
 	Notice,
+	SearchControl,
 	Spinner,
 } from '@wordpress/components';
 import { useCopyToClipboard } from '@wordpress/compose';
@@ -13,6 +14,9 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { describeError } from '../smtp/errors';
 import Appearance from './appearance';
+
+// From this many forms on, a search field helps to find one.
+const SEARCH_FROM = 8;
 
 // Same limit as the server: an exported form is far smaller.
 const MAX_IMPORT_BYTES = 1024 * 1024;
@@ -191,7 +195,18 @@ export default function FormList( { onOpen, focusFormId } ) {
 	// Result of copying, exporting or importing: { status, message, problems, formId, returnTo }.
 	const [ notice, setNotice ] = useState( null );
 	const [ busy, setBusy ] = useState( '' );
+	const [ query, setQuery ] = useState( '' );
 	const noticeRef = useRef( null );
+	const searchRef = useRef( null );
+
+	// Focus to a place that stays: the search field if there is one, else "Add form".
+	const focusList = () =>
+		window.setTimeout( () => {
+			(
+				searchRef.current ||
+				document.getElementById( 'formwerk-add-form' )
+			)?.focus();
+		}, 0 );
 
 	useEffect( () => {
 		if ( notice ) {
@@ -238,6 +253,8 @@ export default function FormList( { onOpen, focusFormId } ) {
 					current.filter( ( form ) => form.id !== toDelete.id )
 				);
 				setToDelete( null );
+				// The row with the delete button is gone.
+				focusList();
 			} )
 			.catch( ( failure ) => {
 				setToDelete( null );
@@ -253,6 +270,8 @@ export default function FormList( { onOpen, focusFormId } ) {
 
 	// A new form from a copy or an import goes to the top of the list, like the newest change.
 	const added = ( form, message ) => {
+		// The new form must be visible, so its row can take the focus.
+		setQuery( '' );
 		setForms( ( current ) => [
 			{
 				id: form.id,
@@ -381,7 +400,7 @@ export default function FormList( { onOpen, focusFormId } ) {
 						sprintf(
 							/* translators: %s: name of the imported form. */
 							__(
-								'“%s” was imported. Check who receives the notification before you add the form to a page: the addresses come from the other site.',
+								'“%s” was imported. The addresses under “Send to” come from the site it was exported from: check them before you add the form to a page.',
 								'formwerk'
 							),
 							form.title
@@ -420,6 +439,45 @@ export default function FormList( { onOpen, focusFormId } ) {
 			) }
 		/>
 	);
+
+	const searchable = forms && forms.length >= SEARCH_FROM;
+	// Without the search field nothing may stay filtered, e.g. after deleting down to fewer forms.
+	const needle = searchable ? query.trim().toLocaleLowerCase() : '';
+	// "12", "#12" and a pasted [formwerk id="12"] all find form 12.
+	const idInNeedle = /^\D*(\d+)\D*$/.exec( needle )?.[ 1 ];
+	const visible =
+		forms && needle
+			? forms.filter(
+					( form ) =>
+						form.title.toLocaleLowerCase().includes( needle ) ||
+						String( form.id ) === idInNeedle
+			  )
+			: forms;
+	const found = visible ? visible.length : 0;
+
+	// Say the number of hits once typing pauses, not after every key.
+	useEffect( () => {
+		if ( ! needle ) {
+			return undefined;
+		}
+		const timer = window.setTimeout( () => {
+			speak(
+				0 === found
+					? __( 'No form found.', 'formwerk' )
+					: sprintf(
+							/* translators: %d: number of forms found. */
+							_n(
+								'%d form found.',
+								'%d forms found.',
+								found,
+								'formwerk'
+							),
+							found
+					  )
+			);
+		}, 500 );
+		return () => window.clearTimeout( timer );
+	}, [ needle, found ] );
 
 	const addButton = (
 		<Button
@@ -510,6 +568,20 @@ export default function FormList( { onOpen, focusFormId } ) {
 				<>
 					<div className="formwerk-toolbar">
 						{ addButton } { importButton }
+						{ searchable && (
+							<SearchControl
+								className="formwerk-search"
+								label={ __( 'Search forms', 'formwerk' ) }
+								placeholder={ __(
+									'Search by name or ID',
+									'formwerk'
+								) }
+								ref={ searchRef }
+								value={ query }
+								onChange={ setQuery }
+								__nextHasNoMarginBottom
+							/>
+						) }
 					</div>
 					<div
 						className="formwerk-table-wrap"
@@ -542,7 +614,33 @@ export default function FormList( { onOpen, focusFormId } ) {
 								</tr>
 							</thead>
 							<tbody>
-								{ forms.map( ( form ) => (
+								{ visible.length === 0 && (
+									<tr>
+										<td colSpan={ 5 }>
+											{ sprintf(
+												/* translators: %s: search term. */
+												__(
+													'No form matches “%s”.',
+													'formwerk'
+												),
+												query.trim()
+											) }{ ' ' }
+											<Button
+												variant="link"
+												onClick={ () => {
+													setQuery( '' );
+													focusList();
+												} }
+											>
+												{ __(
+													'Show all forms',
+													'formwerk'
+												) }
+											</Button>
+										</td>
+									</tr>
+								) }
+								{ visible.map( ( form ) => (
 									<tr key={ form.id }>
 										<th
 											scope="row"

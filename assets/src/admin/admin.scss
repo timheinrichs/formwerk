@@ -232,6 +232,17 @@ $error: #cc1818;
 	margin-bottom: 16px;
 }
 
+.formwerk-search {
+	flex: 0 1 280px;
+	margin-left: auto;
+
+	// On small screens the field gets its own line, as wide as the list.
+	@media (max-width: 600px) {
+		flex-basis: 100%;
+		margin-left: 0;
+	}
+}
+
 // Edit, duplicate, export and delete wrap as a group on narrow columns.
 .formwerk-row-actions {
 	display: flex;
