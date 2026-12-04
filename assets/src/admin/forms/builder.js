@@ -675,6 +675,7 @@ export default function Builder( {
 					return {
 						...current,
 						id: response.id,
+						imported: response.imported,
 						fields: current.fields.map( ( field ) => {
 							const match = response.fields.find(
 								( item ) => item.id === field.id
@@ -727,23 +728,40 @@ export default function Builder( {
 		( field ) => field.id === selectedId
 	);
 	const selected = form.fields[ selectedIndex ];
-	const mark = ( title, name ) =>
-		tabHasError( name )
-			? sprintf(
-					/* translators: %s: tab title. */
-					__( '%s (needs attention)', 'formwerk' ),
-					title
-			  )
-			: title;
+	const mark = ( title, name ) => {
+		if ( tabHasError( name ) ) {
+			return sprintf(
+				/* translators: %s: tab title. */
+				__( '%s (needs attention)', 'formwerk' ),
+				title
+			);
+		}
+		// An imported form keeps the notification tab marked until it is saved.
+		if ( name === 'mail' && form.imported ) {
+			return sprintf(
+				/* translators: %s: tab title. */
+				__( '%s (check recipients)', 'formwerk' ),
+				title
+			);
+		}
+		return title;
+	};
 
 	let status = '';
 	if ( isDirty ) {
 		status = __( 'Unsaved changes', 'formwerk' );
+	} else if ( form.imported ) {
+		status = __( 'Imported: check and save', 'formwerk' );
 	} else if ( form.id > 0 ) {
 		status = __( 'All changes saved', 'formwerk' );
 	} else {
 		status = __( 'Not saved yet', 'formwerk' );
 	}
+
+	const importedNote = __(
+		'This form was imported. The addresses under “Send to” come from the site it was exported from. Check them and save the form when they are right; only then does this note disappear.',
+		'formwerk'
+	);
 
 	// All listed points are corrected: say so instead of keeping a red box with nothing in it.
 	const allCorrected =
@@ -763,7 +781,10 @@ export default function Builder( {
 						variant="primary"
 						type="submit"
 						isBusy={ isSaving }
-						disabled={ isSaving || ( ! isDirty && form.id > 0 ) }
+						disabled={
+							isSaving ||
+							( ! isDirty && form.id > 0 && ! form.imported )
+						}
 						accessibleWhenDisabled
 						__next40pxDefaultSize
 					>
@@ -881,6 +902,30 @@ export default function Builder( {
 						) }
 					</Notice>
 				</div>
+			) }
+
+			{ form.imported && (
+				<Notice
+					status="warning"
+					isDismissible={ false }
+					className="formwerk-imported"
+					// A plain text: rendering the button inside for the announcement would break React.
+					spokenMessage={ importedNote }
+				>
+					<p>{ importedNote }</p>
+					{ tab.name !== 'mail' && (
+						<Button
+							variant="secondary"
+							onClick={ () => {
+								showTab( 'mail' );
+								focusById( 'formwerk-mail-to' );
+							} }
+							__next40pxDefaultSize
+						>
+							{ __( 'Check recipients', 'formwerk' ) }
+						</Button>
+					) }
+				</Notice>
 			) }
 
 			<TabPanel

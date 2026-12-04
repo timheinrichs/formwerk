@@ -28,6 +28,7 @@ final class FormRepository {
 	private const META_SETTINGS = '_formwerk_settings';
 	private const META_STEPS    = '_formwerk_steps';
 	private const META_SPAM     = '_formwerk_spam_count';
+	private const META_IMPORTED = '_formwerk_imported';
 
 	/**
 	 * Registers the post type.
@@ -88,6 +89,8 @@ final class FormRepository {
 			'messages' => $this->messages( $this->meta( $id, self::META_MESSAGES ) ),
 			'settings' => $settings,
 			'spam'     => (int) get_post_meta( $id, self::META_SPAM, true ),
+			// Imported and not saved since: the recipients still come from the other site.
+			'imported' => (bool) get_post_meta( $id, self::META_IMPORTED, true ),
 		);
 	}
 
@@ -140,6 +143,7 @@ final class FormRepository {
 			'messages' => $this->messages( array() ),
 			'settings' => $this->settings( array() ),
 			'spam'     => 0,
+			'imported' => false,
 		);
 	}
 
@@ -288,6 +292,9 @@ final class FormRepository {
 			);
 		}
 
+		// Saving in the builder means someone looked at the form, recipients included.
+		delete_post_meta( $saved, self::META_IMPORTED );
+
 		/**
 		 * Fires after a form was saved completely.
 		 *
@@ -323,6 +330,15 @@ final class FormRepository {
 				add_filter( 'title_save_pre', 'wp_filter_kses', (int) $priority );
 			}
 		}
+	}
+
+	/**
+	 * Marks a form as imported, so the builder asks to check its recipients until the next save.
+	 *
+	 * @param int $id Form ID.
+	 */
+	public function mark_imported( int $id ): void {
+		update_post_meta( $id, self::META_IMPORTED, 1 );
 	}
 
 	/**

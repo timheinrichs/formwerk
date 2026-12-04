@@ -228,6 +228,10 @@ final class FormsController {
 		if ( array() !== $result['errors'] ) {
 			return $this->rejected( $result['errors'], __( 'The copy was not saved. Open the form, save it once and try again.', 'formwerk' ) );
 		}
+		// A copy of an unchecked import has the same foreign recipients.
+		if ( ! empty( $form['imported'] ) ) {
+			$this->forms->mark_imported( $result['id'] );
+		}
 
 		return new WP_REST_Response( $this->forms->find( $result['id'] ), 201 );
 	}
@@ -275,6 +279,7 @@ final class FormsController {
 		if ( array() !== $result['errors'] ) {
 			return $this->rejected( $result['errors'], $summary, true );
 		}
+		$this->forms->mark_imported( $result['id'] );
 
 		return new WP_REST_Response( $this->forms->find( $result['id'] ), 201 );
 	}
