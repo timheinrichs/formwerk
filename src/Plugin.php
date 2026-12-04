@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace Formwerk;
 
+use Formwerk\Admin\Access;
+use Formwerk\Admin\AccessPage;
 use Formwerk\Admin\EmailPage;
 use Formwerk\Admin\Export;
 use Formwerk\Admin\FormsPage;
@@ -37,6 +39,16 @@ use Formwerk\Smtp\TestMail;
 final class Plugin {
 
 	public const VERSION = '0.6.0';
+
+	/**
+	 * Build, change, copy and delete forms. Administrators always; other roles per Admin\Access.
+	 */
+	public const FORMS_CAP = 'formwerk_edit_forms';
+
+	/**
+	 * See, export, resend and delete submissions. Administrators always; other roles per Admin\Access.
+	 */
+	public const SUBMISSIONS_CAP = 'formwerk_view_submissions';
 
 	/**
 	 * Shared instance.
@@ -100,6 +112,8 @@ final class Plugin {
 		$log      = new Log();
 
 		$log->register();
+		// Also outside wp-admin: REST requests and the front end check these rights too.
+		( new Access() )->register();
 		( new Mailer( $settings, $log ) )->register();
 
 		$controller = new SmtpController( $settings, $log, new TestMail( $settings, $log ) );
@@ -129,11 +143,13 @@ final class Plugin {
 			( new SubmissionsPage( $store, $forms, $handler ) )->register();
 			( new Export( $store, $forms ) )->register();
 			( new EmailPage( $settings ) )->register();
+			( new AccessPage() )->register();
 		}
 	}
 
 	/**
-	 * Capability needed to manage the plugin.
+	 * Capability for the plugin's settings: email delivery, look of the forms, retention, access.
+	 * Forms and submissions use FORMS_CAP and SUBMISSIONS_CAP, which administrators always have.
 	 *
 	 * Mail settings control where password reset mails go. In a network, a site administrator
 	 * could use them to take over other accounts, so only network administrators may change them.

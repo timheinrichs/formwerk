@@ -47,13 +47,13 @@ final class FormRepository {
 						'query_var'       => false,
 						'can_export'      => true,
 						'supports'        => array( 'title' ),
-						// Own capabilities, all mapped to the plugin's capability. Inherited page rights would let
+						// Own capabilities, all mapped to the plugin's forms capability. Inherited page rights would let
 						// editors list, change and delete forms through XML-RPC.
 						'capability_type' => array( 'formwerk_form', 'formwerk_forms' ),
 						'map_meta_cap'    => true,
 						'capabilities'    => array_fill_keys(
 							array( 'edit_posts', 'edit_others_posts', 'edit_private_posts', 'edit_published_posts', 'publish_posts', 'read_private_posts', 'delete_posts', 'delete_others_posts', 'delete_private_posts', 'delete_published_posts', 'create_posts' ),
-							Plugin::capability()
+							Plugin::FORMS_CAP
 						),
 					)
 				);
@@ -251,10 +251,8 @@ final class FormRepository {
 				);
 			}
 			$post['ID'] = $id;
-			$saved      = wp_update_post( wp_slash( $post ), true );
-		} else {
-			$saved = wp_insert_post( wp_slash( $post ), true );
 		}
+		$saved = self::write_post( $post );
 		if ( is_wp_error( $saved ) || 0 === (int) $saved ) {
 			return array(
 				'id'     => 0,
@@ -301,6 +299,30 @@ final class FormRepository {
 			'id'     => $saved,
 			'errors' => array(),
 		);
+	}
+
+	/**
+	 * Inserts or updates the post of a form.
+	 *
+	 * The title is plain text, escaped wherever it is shown. Without unfiltered_html, WordPress would
+	 * run it through KSES and store "Q&A <Sales>" as "Q&amp;A ", so that filter is paused here.
+	 *
+	 * @param array<string, mixed> $post Post data.
+	 *
+	 * @return int|\WP_Error Post ID or error.
+	 */
+	private static function write_post( array $post ) {
+		$priority = has_filter( 'title_save_pre', 'wp_filter_kses' );
+		if ( false !== $priority ) {
+			remove_filter( 'title_save_pre', 'wp_filter_kses', (int) $priority );
+		}
+		try {
+			return isset( $post['ID'] ) ? wp_update_post( wp_slash( $post ), true ) : wp_insert_post( wp_slash( $post ), true );
+		} finally {
+			if ( false !== $priority ) {
+				add_filter( 'title_save_pre', 'wp_filter_kses', (int) $priority );
+			}
+		}
 	}
 
 	/**

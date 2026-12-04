@@ -152,7 +152,7 @@ final class Controller {
 		$form = $this->forms->find( $form_id );
 		if ( null === $form ) {
 			// Visitors see nothing; people who can fix it see why.
-			return current_user_can( Plugin::capability() )
+			return current_user_can( Plugin::FORMS_CAP )
 				? '<p class="formwerk-form__missing">' . esc_html(
 					sprintf(
 						/* translators: %d: form ID. */

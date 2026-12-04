@@ -81,7 +81,7 @@ final class Export {
 		$form_id     = isset( $_GET['form_id'] ) ? absint( wp_unslash( $_GET['form_id'] ) ) : 0;
 		$mail_status = isset( $_GET['mail_status'] ) && Store::MAIL_UNSENT === $_GET['mail_status'] ? Store::MAIL_UNSENT : '';
 		// phpcs:enable
-		if ( ! current_user_can( Plugin::capability() ) ) {
+		if ( ! current_user_can( Plugin::SUBMISSIONS_CAP ) ) {
 			wp_die( esc_html__( 'You are not allowed to export submissions.', 'formwerk' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( self::ACTION . '_' . $form_id );

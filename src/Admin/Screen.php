@@ -72,7 +72,17 @@ final class Screen {
 		wp_set_script_translations( 'formwerk-admin', 'formwerk', Plugin::path( 'languages' ) );
 		wp_add_inline_script(
 			'formwerk-admin',
-			'window.formwerkAdmin = ' . wp_json_encode( array( 'userEmail' => wp_get_current_user()->user_email ) ) . ';',
+			'window.formwerkAdmin = ' . wp_json_encode(
+				array(
+					'userEmail'         => wp_get_current_user()->user_email,
+					// Site-wide settings (look of the forms) are only for administrators.
+					'canManage'         => current_user_can( Plugin::capability() ),
+					// Shown in the builder to people who may only use these recipients.
+					'allowedRecipients' => current_user_can( Plugin::capability() )
+						? null
+						: array_merge( array( (string) get_option( 'admin_email' ) ), Access::recipients() ),
+				)
+			) . ';',
 			'before'
 		);
 

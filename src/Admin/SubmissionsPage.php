@@ -100,7 +100,7 @@ final class SubmissionsPage {
 			);
 		}
 
-		$hook = add_submenu_page( FormsPage::SLUG, __( 'Submissions', 'formwerk' ), $label, Plugin::capability(), self::SLUG, array( $this, 'render' ) );
+		$hook = add_submenu_page( FormsPage::SLUG, __( 'Submissions', 'formwerk' ), $label, Plugin::SUBMISSIONS_CAP, self::SLUG, array( $this, 'render' ) );
 		if ( $hook ) {
 			add_action( 'load-' . $hook, array( $this, 'handle_actions' ) );
 			add_action(
@@ -117,7 +117,7 @@ final class SubmissionsPage {
 	 */
 	public function warn_about_unsent(): void {
 		$screen = get_current_screen();
-		if ( ! $screen || ! str_contains( (string) $screen->id, 'formwerk' ) || ! current_user_can( Plugin::capability() ) ) {
+		if ( ! $screen || ! str_contains( (string) $screen->id, 'formwerk' ) || ! current_user_can( Plugin::SUBMISSIONS_CAP ) ) {
 			return;
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check of the current view.
@@ -183,10 +183,21 @@ final class SubmissionsPage {
 	}
 
 	/**
+	 * Link to the email settings, or who to ask for people who cannot open them.
+	 */
+	private static function email_settings_hint(): void {
+		if ( current_user_can( Plugin::capability() ) ) {
+			printf( '<a class="button" href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=' . EmailPage::SLUG ) ), esc_html__( 'Check the email settings', 'formwerk' ) );
+			return;
+		}
+		printf( '<span class="formwerk-hint-inline">%s</span>', esc_html__( 'If this keeps happening, ask an administrator to check the email settings.', 'formwerk' ) );
+	}
+
+	/**
 	 * Performs actions before the page is printed, then reloads without them in the address.
 	 */
 	public function handle_actions(): void {
-		if ( ! current_user_can( Plugin::capability() ) ) {
+		if ( ! current_user_can( Plugin::SUBMISSIONS_CAP ) ) {
 			return;
 		}
 		// phpcs:disable WordPress.Security.NonceVerification -- Nonces are checked below, before anything is changed.
@@ -204,6 +215,10 @@ final class SubmissionsPage {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked right here.
 		if ( 'retention' === $action && isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
 			check_admin_referer( 'formwerk_retention' );
+			// The retention period applies to the whole site, so only administrators set it.
+			if ( ! current_user_can( Plugin::capability() ) ) {
+				wp_die( esc_html__( 'Only administrators can change how long submissions are kept.', 'formwerk' ), '', array( 'response' => 403 ) );
+			}
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
 			$saved = Retention::save( isset( $_POST['formwerk_retention_days'] ) ? sanitize_text_field( wp_unslash( $_POST['formwerk_retention_days'] ) ) : '' );
 			wp_safe_redirect( self::url( array( 'retention' => $saved ? 'saved' : 'invalid' ) ) );
@@ -353,7 +368,9 @@ final class SubmissionsPage {
 		}
 		$this->table->display();
 		echo '</form>';
-		$this->render_retention();
+		if ( current_user_can( Plugin::capability() ) ) {
+			$this->render_retention();
+		}
 	}
 
 	/**
@@ -452,7 +469,7 @@ final class SubmissionsPage {
 			if ( $form_exists ) {
 				printf( '<a class="button button-primary" href="%s">%s</a> ', esc_url( self::resend_url( (int) $item['id'] ) ), esc_html( $send_label ) );
 			}
-			printf( '<a class="button" href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=' . EmailPage::SLUG ) ), esc_html__( 'Check the email settings', 'formwerk' ) );
+			self::email_settings_hint();
 			echo '</p></div>';
 		} elseif ( Store::MAIL_FAILED === $item['confirm_status'] ) {
 			echo '<div class="notice notice-error formwerk-unsent">';
@@ -473,7 +490,7 @@ final class SubmissionsPage {
 			if ( $form_exists ) {
 				printf( '<a class="button button-primary" href="%s">%s</a> ', esc_url( self::resend_url( (int) $item['id'], 'confirmation' ) ), esc_html__( 'Send confirmation', 'formwerk' ) );
 			}
-			printf( '<a class="button" href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=' . EmailPage::SLUG ) ), esc_html__( 'Check the email settings', 'formwerk' ) );
+			self::email_settings_hint();
 			echo '</p></div>';
 		}//end if
 

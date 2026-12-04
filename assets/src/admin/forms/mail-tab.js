@@ -1,5 +1,5 @@
 import { TextControl, TextareaControl } from '@wordpress/components';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import {
 	PlaceholderBar,
@@ -11,6 +11,9 @@ import {
 
 const SUBJECT_ID = 'formwerk-mail-subject';
 const BODY_ID = 'formwerk-mail-body';
+
+// Null for administrators, who may use any address.
+const allowed = window.formwerkAdmin?.allowedRecipients || null;
 
 export default function MailTab( { form, errors, onChange } ) {
 	const mail = form.mail;
@@ -45,10 +48,19 @@ export default function MailTab( { form, errors, onChange } ) {
 				spellCheck={ false }
 				help={ helpOrError(
 					errors[ 'mail.to' ],
-					__(
-						'One or more email addresses, separated by commas.',
-						'formwerk'
-					)
+					allowed
+						? sprintf(
+								/* translators: %s: list of allowed addresses and domains. */
+								__(
+									'One or more email addresses, separated by commas. Allowed by your administrator: %s',
+									'formwerk'
+								),
+								allowed.join( ', ' )
+						  )
+						: __(
+								'One or more email addresses, separated by commas.',
+								'formwerk'
+						  )
 				) }
 			/>
 			<TextControl

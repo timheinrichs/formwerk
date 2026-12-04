@@ -40,13 +40,13 @@ final class FormsPage {
 		$this->hook = (string) add_menu_page(
 			__( 'Forms', 'formwerk' ),
 			'Formwerk',
-			Plugin::capability(),
+			Plugin::FORMS_CAP,
 			self::SLUG,
 			array( $this, 'render' ),
 			self::menu_icon(),
 			58
 		);
-		add_submenu_page( self::SLUG, __( 'Forms', 'formwerk' ), __( 'Forms', 'formwerk' ), Plugin::capability(), self::SLUG, array( $this, 'render' ) );
+		add_submenu_page( self::SLUG, __( 'Forms', 'formwerk' ), __( 'Forms', 'formwerk' ), Plugin::FORMS_CAP, self::SLUG, array( $this, 'render' ) );
 	}
 
 	/**

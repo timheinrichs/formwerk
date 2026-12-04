@@ -21,6 +21,8 @@ function formwerk_uninstall_site() {
 	delete_option( 'formwerk_retention_days' );
 	delete_option( 'formwerk_retention_notice' );
 	delete_option( 'formwerk_wpml_synced' );
+	delete_option( 'formwerk_access' );
+	delete_option( 'formwerk_allowed_recipients' );
 	delete_site_transient( 'formwerk_update' );
 	wp_clear_scheduled_hook( 'formwerk_cleanup' );
 
