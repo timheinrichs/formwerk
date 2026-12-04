@@ -78,7 +78,13 @@ formwerk macht Datenverlust durch Fehlkonfiguration unmöglich, statt davor zu w
   „alle“ oder „mindestens eine“). Ausgeblendetes ist nie Pflicht und wird weder gespeichert noch gemailt.
 - **Nicht in v1:** Datei-Uploads, Zahlungen.
 - **Lizenz:** GPL-2.0-or-later (bestätigt am 2026-11-12).
-- **Offen:** Welche Rolle neben Administrator*innen Formulare bearbeiten und Einsendungen sehen darf.
+- **Zugriff** (seit 0.7.0): Admins legen unter „Formwerk → Zugriff“ fest, welche Rollen Formulare bauen und welche
+  Einsendungen verwalten dürfen. Zur Wahl stehen nur Rollen, die Beiträge schreiben können. E-Mail-Einstellungen,
+  Darstellung, Aufbewahrung und die Zugriffsseite bleiben bei den Admins (auf Multisite: Netzwerk-Admins).
+  Nicht-Admins dürfen Benachrichtigungen nur an erlaubte Empfänger*innen schicken (Liste auf der Zugriffsseite plus
+  Admin-Adresse der Website), damit „Formulare bauen“ nicht heimlich zu „Einsendungen lesen“ wird.
+- **Formulare übertragen** (seit 0.7.0): duplizieren, als JSON-Datei exportieren und auf einer anderen Website
+  importieren. Ein Import legt immer ein neues Formular an und durchläuft dieselbe Prüfung wie das Speichern.
 
 ## Brand Commitments
 

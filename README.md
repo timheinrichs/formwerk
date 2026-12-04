@@ -15,8 +15,10 @@ folder, and lets you build forms that cannot lose a submission.
 | SMTP delivery, test email, email log | Available since 0.1.0 |
 | Form builder, submissions, spam protection | Available since 0.2.0 |
 | Confirmation email, fields side by side, CSV export, retention, WPML | Available since 0.3.0 |
-| Forms in steps | Available since 0.5.0 |
 | Updates from within WordPress | Available since 0.4.0 |
+| Forms in steps | Available since 0.5.0 |
+| Show fields and steps only when earlier answers match | Available since 0.6.0 |
+| Access for other roles, copy forms, move forms between sites | Available since 0.7.0 |
 
 ## Requirements
 
@@ -159,6 +161,24 @@ emails fail, a notice on the Formwerk pages and a number next to **Submissions**
 - **Keeping submissions.** Below the list you set after how many days submissions are deleted automatically
   (default 180, `0` keeps them). Sites that update from 0.2 start with `0`, so nothing is deleted without asking;
   a notice points to the setting.
+
+### Copying and moving forms
+
+In the form list, **Duplicate** saves a copy under a new name. **Export** downloads a form as a JSON file, and
+**Import form** creates a new form from such a file, for example to move a form from a staging site to the live
+site. An import never replaces an existing form and is checked like saving in the builder. Check who receives the
+notification afterwards: the addresses come from the other site. Translations made with WPML are not part of the file.
+
+### Access for other roles
+
+Administrators can always do everything. Under **Formwerk → Access** they choose which other roles may build forms
+and which may manage submissions. Only roles that can write posts are offered, so subscribers and customers never see
+submissions. Email settings, the look of the forms, the retention period and the access page stay with
+administrators; on a multisite network, with network administrators.
+
+People who build forms but are not administrators can only send notifications to the addresses listed under
+**Allowed recipients** on the same page (a whole domain as `@example.com`), and to the site's administration address.
+So they cannot send submissions to themselves. Recipients that a form already has may stay.
 
 ### Confirmation email
 

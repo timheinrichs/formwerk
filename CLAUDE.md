@@ -29,6 +29,7 @@ Vor jedem Commit müssen `composer test`, `composer lint`, `npm run lint:js` und
   gespeichert. Prüfung pro Schritt: `POST formwerk/v1/forms/{id}/check` (`Handler::check()`). `src/Submissions/`: Store (eigene Tabelle), Handler (einziger Weg jeder
   Einsendung: Token → Validierung → Spam → Dedupe → Limits → speichern → Benachrichtigung → Bestätigung mit
   eigener Link-Prüfung und Grenzen), Notifier, RateLimiter, Retention (Cron), Privacy, CsvExport.
+  `Forms/Transfer.php`: Export-/Import-Format (`formwerk: 1`), Prüfung des Inhalts über `FormRepository::save()`.
   `src/I18n/Wpml.php`: String-Pakete pro Formular, ohne WPML ein No-op.
   `src/Frontend/`: Renderer (HTML, ohne JS lauffähig) und Controller (Shortcode, Block, Weg ohne JS).
   Platzhalter heißen englisch: `{all_fields}`, `{field:name}`, `{form}`, `{page}`, `{date}`, `{site}`.
@@ -44,8 +45,10 @@ Vor jedem Commit müssen `composer test`, `composer lint`, `npm run lint:js` und
   in `languages/`.
 - Präfixe: Optionen, Hooks, Meta-Keys, Tabellen, REST-Namespace immer `formwerk`.
 - Jede Ausgabe escapen, jede Eingabe validieren und bereinigen, jede Admin-Aktion mit Capability-Check und Nonce.
-  Die Capability kommt immer aus `Plugin::capability()` (auf Multisite nur Netzwerk-Admins, weil die
-  Mail-Einstellungen auch Passwort-Reset-Mails umleiten können).
+  Einstellungen (E-Mail, Darstellung, Aufbewahrung, Zugriff) prüfen `Plugin::capability()` (auf Multisite nur
+  Netzwerk-Admins, weil die Mail-Einstellungen auch Passwort-Reset-Mails umleiten können). Formulare prüfen
+  `Plugin::FORMS_CAP`, Einsendungen `Plugin::SUBMISSIONS_CAP`; beide vergibt `Admin\Access` zur Laufzeit an Admins
+  und die gewählten Rollen. Keine Rechte-Strings verstreuen.
   Öffentliches Absenden nutzt das signierte Token statt Nonce (Seiten-Cache).
 - Die Version steht an drei Stellen: Header in `formwerk.php`, `Plugin::VERSION`, `package.json`.
   `VersionTest` schlägt fehl, wenn sie auseinanderlaufen.
