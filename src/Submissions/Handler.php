@@ -39,6 +39,11 @@ final class Handler {
 	private const LIMIT_CONFIRM_FORM      = 20;
 
 	/**
+	 * Stored as the confirmation field when a condition hid it. Field names never start with "-".
+	 */
+	private const CONFIRM_HIDDEN = '-hidden';
+
+	/**
 	 * Form storage.
 	 *
 	 * @var FormRepository
@@ -181,9 +186,13 @@ final class Handler {
 		$shown = $this->wpml->translate( $form );
 		$input = isset( $request['fw'] ) && is_array( $request['fw'] ) ? $request['fw'] : array();
 		// Fields hidden by a condition are not required, not stored and not sent.
-		$fields = Conditions::shown_fields( $form, Validator::validate( $form['fields'], $input )['values'] );
+		$all    = Validator::validate( $form['fields'], $input )['values'];
+		$fields = Conditions::shown_fields( $form, $all );
 		$result = Validator::validate( $fields, $input );
 		$values = $result['values'];
+		// Shown again after a mistake without the script: hidden answers stay, in case the person
+		// changes the answer that hid them.
+		$refill = array_merge( $all, $values );
 		$token  = $request['formwerk_token'] ?? '';
 
 		$check = $this->guard()->verify( $token, $form_id, time() );
@@ -200,7 +209,7 @@ final class Handler {
 				}
 			}
 
-			return $this->result( self::INVALID, 422, __( 'The form was not sent. Please check the marked fields.', 'formwerk' ), $errors, $values );
+			return $this->result( self::INVALID, 422, __( 'The form was not sent. Please check the marked fields.', 'formwerk' ), $errors, $refill );
 		}
 
 		if ( SpamGuard::TOO_FAST === $check ) {
@@ -252,7 +261,7 @@ final class Handler {
 				'values'     => $values,
 				'page'       => $page,
 				// Which field the confirmation went to, so it can be sent again after the form changed.
-				'confirm_to' => (string) ( $form['confirm']['to_field'] ?? '' ),
+				'confirm_to' => self::confirm_to( $form, $snapshot ),
 			),
 			(string) apply_filters( 'formwerk_submission_language', '' !== $language ? Wpml::locale_of( $language ) : determine_locale(), $form_id )
 		);
@@ -313,6 +322,12 @@ final class Handler {
 		$received = false === $received ? null : $received;
 
 		if ( 'confirmation' === $kind ) {
+			if ( self::CONFIRM_HIDDEN === $submission['confirm_to'] ) {
+				return array(
+					'sent'  => false,
+					'error' => __( 'The email field for the confirmation was not shown to this person, so there is no address to send a confirmation to.', 'formwerk' ),
+				);
+			}
 			// Sent even if the confirmation was switched off since, because someone asked for it explicitly.
 			$form['confirm']['enabled']  = true;
 			$form['confirm']['to_field'] = self::confirm_field( $submission );
@@ -435,12 +450,33 @@ final class Handler {
 	}
 
 	/**
+	 * Which field the confirmation goes to, as stored with the submission. A marker when a
+	 * condition hid that field: then there is no address, and sending again must not fall back to
+	 * another email field (that could be someone else's address).
+	 *
+	 * @param array<string, mixed>             $form     Form.
+	 * @param array<int, array<string, mixed>> $snapshot Fields the person saw.
+	 */
+	private static function confirm_to( array $form, array $snapshot ): string {
+		$to = (string) ( $form['confirm']['to_field'] ?? '' );
+		if ( '' === $to ) {
+			return '';
+		}
+		$known = in_array( $to, array_column( $form['fields'], 'name' ), true );
+
+		return $known && ! in_array( $to, array_column( $snapshot, 'name' ), true ) ? self::CONFIRM_HIDDEN : $to;
+	}
+
+	/**
 	 * The field a confirmation of a stored submission goes to: the one it went to when the
 	 * form was sent, or else the first email field of the submission. '' when there is none.
 	 *
 	 * @param array<string, mixed> $submission Stored submission.
 	 */
 	private static function confirm_field( array $submission ): string {
+		if ( self::CONFIRM_HIDDEN === $submission['confirm_to'] ) {
+			return '';
+		}
 		$names = array();
 		foreach ( $submission['fields'] as $field ) {
 			if ( 'email' === ( $field['type'] ?? '' ) ) {
