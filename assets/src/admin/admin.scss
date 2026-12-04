@@ -225,7 +225,19 @@ $error: #cc1818;
 }
 
 .formwerk-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
 	margin-bottom: 16px;
+}
+
+// Edit, duplicate, export and delete wrap as a group on narrow columns.
+.formwerk-row-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	align-items: center;
 }
 
 .formwerk-empty {

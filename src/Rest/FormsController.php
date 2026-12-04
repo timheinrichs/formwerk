@@ -9,7 +9,9 @@ declare( strict_types=1 );
 
 namespace Formwerk\Rest;
 
+use Formwerk\Admin\Access;
 use Formwerk\Forms\FormRepository;
+use Formwerk\Forms\Transfer;
 use Formwerk\Frontend\Controller as FrontendController;
 use Formwerk\Plugin;
 use WP_Error;
@@ -18,7 +20,7 @@ use WP_REST_Response;
 use WP_REST_Server;
 
 /**
- * List, load, save and delete forms.
+ * List, load, save, delete, copy and transfer forms.
  */
 final class FormsController {
 
@@ -43,6 +45,10 @@ final class FormsController {
 	 */
 	public function register_routes(): void {
 		$permission = static function (): bool {
+			return current_user_can( Plugin::FORMS_CAP );
+		};
+		// The look of all forms is a site setting, not part of a form.
+		$manage = static function (): bool {
 			return current_user_can( Plugin::capability() );
 		};
 
@@ -69,12 +75,12 @@ final class FormsController {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'settings' ),
-					'permission_callback' => $permission,
+					'permission_callback' => $manage,
 				),
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'save_settings' ),
-					'permission_callback' => $permission,
+					'permission_callback' => $manage,
 					'args'                => array(
 						'frontend_style' => array(
 							'type'     => 'string',
@@ -104,6 +110,33 @@ final class FormsController {
 					'callback'            => array( $this, 'delete' ),
 					'permission_callback' => $permission,
 				),
+			)
+		);
+		register_rest_route(
+			SmtpController::NAMESPACE,
+			'/forms/(?P<id>\d+)/duplicate',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'duplicate' ),
+				'permission_callback' => $permission,
+			)
+		);
+		register_rest_route(
+			SmtpController::NAMESPACE,
+			'/forms/(?P<id>\d+)/export',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'export' ),
+				'permission_callback' => $permission,
+			)
+		);
+		register_rest_route(
+			SmtpController::NAMESPACE,
+			'/forms/import',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'import' ),
+				'permission_callback' => $permission,
 			)
 		);
 	}
@@ -163,27 +196,143 @@ final class FormsController {
 		if ( ! is_array( $params ) ) {
 			return new WP_Error( 'formwerk_invalid_request', __( 'The form was not saved, because the request contained no data.', 'formwerk' ), array( 'status' => 400 ) );
 		}
-		$result = $this->forms->save( (int) $request['id'], $params );
-
+		$id      = (int) $request['id'];
+		$current = $id > 0 ? $this->forms->find( $id ) : null;
+		$blocked = $this->recipients_blocked( $params, null === $current ? null : (string) $current['mail']['to'] );
+		if ( null !== $blocked ) {
+			return $this->rejected( array( $blocked ), __( 'The form was not saved. Please correct the points listed below.', 'formwerk' ) );
+		}
+		$result = $this->forms->save( $id, $params );
 		if ( array() !== $result['errors'] ) {
-			$errors = array();
-			foreach ( $result['errors'] as $error ) {
-				$error['message'] = $this->error_message( $error );
-				$errors[]         = $error;
-			}
-			$missing = 'form_missing' === $result['errors'][0]['code'];
-
-			return new WP_Error(
-				$missing ? 'formwerk_form_missing' : 'formwerk_invalid_form',
-				$missing ? $errors[0]['message'] : __( 'The form was not saved. Please correct the points listed below.', 'formwerk' ),
-				array(
-					'status' => $missing ? 404 : 400,
-					'errors' => $errors,
-				)
-			);
+			return $this->rejected( $result['errors'], __( 'The form was not saved. Please correct the points listed below.', 'formwerk' ) );
 		}
 
 		return new WP_REST_Response( $this->forms->find( $result['id'] ) );
+	}
+
+	/**
+	 * Saves a copy of a form under a new name.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function duplicate( WP_REST_Request $request ) {
+		$form = $this->forms->find( (int) $request['id'] );
+		if ( null === $form ) {
+			return $this->missing();
+		}
+		$copy          = Transfer::export( $form )['form'];
+		$copy['title'] = Transfer::copy_title( (string) $form['title'], array_column( $this->forms->all(), 'title' ) );
+		$result        = $this->forms->save( 0, $copy );
+		if ( array() !== $result['errors'] ) {
+			return $this->rejected( $result['errors'], __( 'The copy was not saved. Open the form, save it once and try again.', 'formwerk' ) );
+		}
+
+		return new WP_REST_Response( $this->forms->find( $result['id'] ), 201 );
+	}
+
+	/**
+	 * A form as a file for another site.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function export( WP_REST_Request $request ) {
+		$form = $this->forms->find( (int) $request['id'] );
+
+		return null === $form ? $this->missing() : new WP_REST_Response( Transfer::export( $form ) );
+	}
+
+	/**
+	 * Creates a new form from an exported file. Never replaces an existing form.
+	 *
+	 * @param WP_REST_Request $request Request whose body is the file.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function import( WP_REST_Request $request ) {
+		if ( strlen( (string) $request->get_body() ) > Transfer::MAX_BYTES ) {
+			return new WP_Error( 'formwerk_import_too_large', __( 'This file is larger than 1 MB. A form exported from Formwerk is much smaller; choose the right file.', 'formwerk' ), array( 'status' => 413 ) );
+		}
+		$file = Transfer::unwrap( $request->get_json_params() );
+		switch ( $file['error'] ) {
+			case '':
+				break;
+			case 'format_newer':
+				return new WP_Error( 'formwerk_import_newer', __( 'This file comes from a newer version of Formwerk. Update Formwerk on this site, then import it again.', 'formwerk' ), array( 'status' => 400 ) );
+			default:
+				return new WP_Error( 'formwerk_import_invalid', __( 'This file is not a form exported from Formwerk. Choose a file that was created with “Export”.', 'formwerk' ), array( 'status' => 400 ) );
+		}
+
+		$summary = __( 'The form was not imported. The file contains the problems listed below; correct them on the original site and export it again.', 'formwerk' );
+		$blocked = $this->recipients_blocked( (array) $file['form'], null );
+		if ( null !== $blocked ) {
+			return $this->rejected( array( $blocked ), $summary, true );
+		}
+		$result = $this->forms->save( 0, (array) $file['form'] );
+		if ( array() !== $result['errors'] ) {
+			return $this->rejected( $result['errors'], $summary, true );
+		}
+
+		return new WP_REST_Response( $this->forms->find( $result['id'] ), 201 );
+	}
+
+	/**
+	 * People who may not change the email settings may only send notifications to addresses an
+	 * administrator allowed under "Access". Recipients that are already saved may stay.
+	 *
+	 * @param array<string, mixed> $params  Form as sent.
+	 * @param string|null          $current Recipients saved so far; null for a new form.
+	 *
+	 * @return array<string, string>|null The error, or null when the recipients may be used.
+	 */
+	private function recipients_blocked( array $params, ?string $current ): ?array {
+		if ( current_user_can( Plugin::capability() ) ) {
+			return null;
+		}
+		$to = isset( $params['mail']['to'] ) && is_string( $params['mail']['to'] ) ? $params['mail']['to'] : '';
+		if ( ( null !== $current && Access::same_recipients( $to, $current ) )
+			|| Access::recipients_allowed( $to, Access::recipients(), (string) get_option( 'admin_email' ) ) ) {
+			return null;
+		}
+
+		return array(
+			'path' => 'mail.to',
+			'code' => 'mail_to_not_allowed',
+		);
+	}
+
+	/**
+	 * Error response that names every problem.
+	 *
+	 * @param array<int, array<string, mixed>> $problems  Errors from the repository.
+	 * @param string                           $summary   What did not happen.
+	 * @param bool                             $importing Whether the problems are in an imported file.
+	 */
+	private function rejected( array $problems, string $summary, bool $importing = false ): WP_Error {
+		$errors = array();
+		foreach ( $problems as $error ) {
+			$error['message'] = $importing && 'placeholder_unknown' === $error['code']
+				? sprintf(
+					/* translators: %s: list of placeholders. */
+					__( 'These placeholders do not match any field and would be sent as they are: %s.', 'formwerk' ),
+					implode( ', ', (array) $error['placeholders'] )
+				)
+				: $this->error_message( $error );
+			$errors[] = $error;
+		}
+		$missing = 'form_missing' === $problems[0]['code'];
+
+		return new WP_Error(
+			$missing ? 'formwerk_form_missing' : 'formwerk_invalid_form',
+			$missing ? $errors[0]['message'] : $summary,
+			array(
+				'status' => $missing ? 404 : 400,
+				'errors' => $errors,
+			)
+		);
 	}
 
 	/**
@@ -249,6 +398,8 @@ final class FormsController {
 				return __( 'The email text is empty. Insert {all_fields} to send every field.', 'formwerk' );
 			case 'mail_to_invalid':
 				return __( 'Enter complete email addresses, separated by commas, for example info@example.com.', 'formwerk' );
+			case 'mail_to_not_allowed':
+				return __( 'You can only send notifications to addresses an administrator allowed under “Formwerk → Access”. Ask an administrator to add the address, or keep the previous one.', 'formwerk' );
 			case 'mail_to_placeholder':
 				return __( 'Only fixed email addresses can be used here, no placeholders. To send a copy to the person who filled in the form, switch on the confirmation in the “Confirmation” tab.', 'formwerk' );
 			case 'confirm_no_email_field':
