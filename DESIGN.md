@@ -80,7 +80,13 @@ damit iOS beim Fokus nicht zoomt.
   eine“. Ungültige Regeln bekommen den roten Rand mit Text direkt am Block. Im Schrittbereich ein eingeklappter
   Knopf „Bedingung: immer gezeigt“; Karten bedingter Felder tragen „· bedingt“. Im Frontend verschwinden
   ausgeblendete Felder ohne Animation und ohne Fokuswechsel, eine höfliche Live-Region sagt „Weitere Felder: …“.
-  Ohne JS steht unter dem Label kursiv „Nur nötig, wenn …“.
+  Ohne JS steht unter dem Label kursiv „Nur nötig, wenn …“ (bei Pflichtfeldern „Pflichtfeld, wenn …“ statt der
+  Marke „(Pflichtfeld)“), per `aria-describedby` mit dem Feld bzw. Schritt verbunden.
+- **Bedingungen, Verhalten** (entschieden am 24.11.2026): Ein gelöschtes Feld lässt Regeln darauf stehen und
+  markiert sie, Speichern ist dann blockiert (nichts wird unbemerkt sichtbar oder Pflicht). Ein bedingter Schritt
+  zählt in „Schritt 2 von 3“ mit, solange seine Antworten noch geändert werden können; kommt ein Schritt dazu oder
+  fällt weg, wird es angesagt. Ausgeblendete Felder behalten ihre Eingabe (werden aber nicht gesendet), damit ein
+  versehentlicher Wechsel nichts löscht. Ausschalten einer Bedingung merkt sich die Regeln bis zum Wiedereinschalten.
 - **Backend, Listen und Einstellungen:** Standardseiten von wp-admin (`.wrap`, Seitentitel, `WP_List_Table`).
 - **Backend, schmal:** Unter 782px rückt die Seitenspalte unter die Feldliste; die Auswahl eines Felds scrollt zu
   seinen Einstellungen. Tabellen werden zu gestapelten Karten mit Spaltennamen. Nichts scrollt horizontal, außer

@@ -120,10 +120,12 @@ least one must apply. A rule compares an earlier answer: *is*, *is not*, *contai
 that come before, for a step at fields of earlier steps, so conditions never depend on each other in a circle.
 
 A hidden field is never required, and its answer is neither stored nor sent; `{all_fields}` lists only what the
-visitor saw. A rule that looks at a hidden field sees an empty answer. Steps that a condition hides are skipped and
-not counted. Without JavaScript every field is shown with a short sentence that says when it is needed, and the
-server applies the same rules when the form is sent. Removing a field also removes the rules about it; **Undo**
-brings both back.
+visitor saw. A rule that looks at a hidden field sees an empty answer. Steps that a condition hides are skipped; a
+step still counts in "Step 2 of 3" while the answers it depends on can change, and visitors hear when one is added
+or dropped. Without JavaScript every field is shown with a short sentence that says when it is needed (or required),
+and the server applies the same rules when the form is sent. Removing a field that a rule uses leaves the rule in
+place, marked: the form cannot be saved until it points at another field, or until **Undo** brings the field back.
+A confirmation email whose address field was hidden is not sent, also not later from the submission.
 
 ### Placeholders
 
