@@ -37,7 +37,7 @@ Zustand entsteht, in dem Daten verloren gehen können.
 formwerk macht Datenverlust durch Fehlkonfiguration unmöglich, statt davor zu warnen:
 
 - Feldnamen sind immer eindeutig und entstehen aus dem Label.
-- Die Standard-Mailvorlage gibt alle Felder aus (`{alle_felder}`).
+- Die Standard-Mailvorlage gibt alle Felder aus (`{all_fields}`).
 - Unbekannte Platzhalter blockieren das Speichern; sie gehen nie roh in eine Mail.
 - Die Einsendung wird gespeichert, bevor die Mail verschickt wird. Fehlgeschlagene Mails sind markiert und lassen
   sich erneut senden.

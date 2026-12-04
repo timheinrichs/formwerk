@@ -167,7 +167,10 @@ emails fail, a notice on the Formwerk pages and a number next to **Submissions**
 In the form list, **Duplicate** saves a copy under a new name. **Export** downloads a form as a JSON file, and
 **Import form** creates a new form from such a file, for example to move a form from a staging site to the live
 site. An import never replaces an existing form and is checked like saving in the builder. Check who receives the
-notification afterwards: the addresses come from the other site. Translations made with WPML are not part of the file.
+notification afterwards: the addresses come from the other site. Until you save the imported form, the builder shows
+this reminder above the tabs and marks the **Notification** tab. Translations made with WPML are not part of the file.
+
+From eight forms on, a search field above the list finds a form by name or ID.
 
 ### Access for other roles
 

@@ -3,7 +3,7 @@ name: formwerk
 description: Formulare und SMTP für WordPress – im Backend ein Teil von WordPress, im Frontend ein Teil des Themes.
 ---
 
-<!-- Stand: v0.5.0 (2026-11-21). Die Werte unten sind die umgesetzten; bei Änderungen am Code hier nachziehen. -->
+<!-- Stand: v0.7.1 (2026-12-04). Die Werte unten sind die umgesetzten; bei Änderungen am Code hier nachziehen. -->
 
 # Design System: formwerk
 
@@ -88,6 +88,27 @@ damit iOS beim Fokus nicht zoomt.
   fällt weg, wird es angesagt. Ausgeblendete Felder behalten ihre Eingabe (werden aber nicht gesendet), damit ein
   versehentlicher Wechsel nichts löscht. Ausschalten einer Bedingung merkt sich die Regeln bis zum Wiedereinschalten.
 - **Backend, Listen und Einstellungen:** Standardseiten von wp-admin (`.wrap`, Seitentitel, `WP_List_Table`).
+- **Backend, Formularliste:** oben eine Leiste mit „Formular hinzufügen“ (primär), „Formular importieren“
+  (sekundär, Dateiauswahl nur `.json`) und ab 8 Formularen rechts ein Suchfeld (Name oder ID). Unter 600px
+  bekommt die Suche eine eigene, volle Zeile. Pro Zeile die Aktionen Bearbeiten, Duplizieren, Exportieren, Löschen
+  als Text-Buttons, deren Name das Formular nennt. Die Suche findet auch „#12“ oder einen eingefügten Shortcode. Findet
+  sie nichts, steht in der Tabelle eine Zeile mit dem Suchbegriff und „Alle Formulare zeigen“ (Fokus danach ins
+  Suchfeld). Die Trefferzahl wird angesagt, sobald das Tippen eine halbe Sekunde ruht. Nach dem Löschen geht der
+  Fokus ins Suchfeld bzw. auf „Formular hinzufügen“. Ergebnisse von Duplizieren,
+  Import und Export erscheinen als `Notice` über der Tabelle; ein abgelehnter Import nennt in einer Liste jedes
+  Problem mit seinem Ort („Feld „E-Mail“: …“). Schließen der Meldung gibt den Fokus an den auslösenden Button
+  zurück.
+- **Backend, importiertes Formular:** Bis zum ersten Speichern steht über den Tabs eine nicht schließbare Warnung
+  (`Notice` warning): Die Adressen unter „Senden an“ stammen von der anderen Website. Außerhalb des Tabs
+  Benachrichtigung hat sie den Button „Empfänger*innen prüfen“, der den Tab öffnet und den Fokus in „Senden an“
+  setzt. Der Tab heißt „Benachrichtigung (Empfänger*innen prüfen)“, damit er nicht wie ein Fehler („bitte prüfen“)
+  aussieht, und die Statuszeile sagt „Importiert: prüfen und speichern“. „Formular speichern“ ist in diesem
+  Zustand auch ohne Änderung aktiv; Speichern nimmt alles weg. Eine Kopie eines solchen Formulars erbt die Warnung.
+- **Backend, Zugriff:** eine schlichte Einstellungsseite in PHP (`form-table`) mit zwei Gruppen von
+  Rollen-Checkboxen („Formulare bauen“, „Einsendungen verwalten“) und dem Textfeld „Erlaubte Empfänger*innen“.
+  Ungültige Einträge werden nicht gespeichert und als Warnung mit den betroffenen Einträgen genannt. Wer kein
+  Admin ist, sieht im Builder die Darstellung nicht und in der Benachrichtigung die erlaubten Empfänger*innen als
+  Hilfetext.
 - **Backend, schmal:** Unter 782px rückt die Seitenspalte unter die Feldliste; die Auswahl eines Felds scrollt zu
   seinen Einstellungen. Tabellen werden zu gestapelten Karten mit Spaltennamen. Nichts scrollt horizontal, außer
   dem Mail-Protokoll in seinem eigenen, per Tastatur erreichbaren Rahmen.
