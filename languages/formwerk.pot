@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Formwerk 0.6.0\n"
+"Project-Id-Version: Formwerk 0.7.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/formwerk\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-04T18:00:52+00:00\n"
+"POT-Creation-Date: 2026-12-04T23:09:33+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: formwerk\n"
@@ -183,7 +183,7 @@ msgstr ""
 #: src/Admin/Export.php:185
 #: src/Admin/SubmissionsTable.php:327
 #: src/Admin/SubmissionsTable.php:350
-#: build/admin.js:61
+#: build/admin.js:64
 msgid "Sent"
 msgstr ""
 
@@ -206,8 +206,8 @@ msgstr ""
 #: src/Admin/FormsPage.php:41
 #: src/Admin/FormsPage.php:49
 #: src/Admin/FormsPage.php:67
-#: src/Forms/FormRepository.php:42
-#: build/admin.js:40
+#: src/Forms/FormRepository.php:43
+#: build/admin.js:41
 msgid "Forms"
 msgstr ""
 
@@ -374,15 +374,16 @@ msgid "Send confirmation"
 msgstr ""
 
 #: src/Admin/SubmissionsPage.php:518
-#: build/admin.js:61
+#: build/admin.js:64
 msgid "Details"
 msgstr ""
 
 #: src/Admin/SubmissionsPage.php:520
 #: src/Admin/SubmissionsTable.php:62
 #: src/Submissions/Privacy.php:85
-#: build/admin.js:40
-#: build/admin.js:56
+#: build/admin.js:41
+#: build/admin.js:42
+#: build/admin.js:58
 #: build/block.js:1
 msgid "Form"
 msgstr ""
@@ -433,8 +434,8 @@ msgid "Delete %s submissions"
 msgstr ""
 
 #: src/Admin/SubmissionsPage.php:623
-#: build/admin.js:48
-#: build/admin.js:62
+#: build/admin.js:50
+#: build/admin.js:65
 msgid "Cancel"
 msgstr ""
 
@@ -479,7 +480,7 @@ msgid "Filter by form"
 msgstr ""
 
 #: src/Admin/SubmissionsTable.php:172
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "All forms"
 msgstr ""
 
@@ -510,7 +511,7 @@ msgid "View"
 msgstr ""
 
 #: src/Admin/SubmissionsTable.php:244
-#: build/admin.js:47
+#: build/admin.js:49
 msgid "Delete"
 msgstr ""
 
@@ -531,12 +532,12 @@ msgid "Not sent, because no email address was entered."
 msgstr ""
 
 #. translators: {form} is a placeholder and must stay as it is.
-#: src/Forms/FormRepository.php:371
+#: src/Forms/FormRepository.php:387
 msgid "New submission: {form}"
 msgstr ""
 
 #. translators: The words in braces are placeholders and must stay as they are.
-#: src/Forms/FormRepository.php:375
+#: src/Forms/FormRepository.php:391
 msgid ""
 "{all_fields}\n"
 "\n"
@@ -545,12 +546,12 @@ msgid ""
 msgstr ""
 
 #. translators: {form} is a placeholder and must stay as it is.
-#: src/Forms/FormRepository.php:393
+#: src/Forms/FormRepository.php:409
 msgid "Your message to {site}"
 msgstr ""
 
 #. translators: The words in braces are placeholders and must stay as they are.
-#: src/Forms/FormRepository.php:397
+#: src/Forms/FormRepository.php:413
 msgid ""
 "Thank you for your message. We have received it and will get back to you.\n"
 "\n"
@@ -562,21 +563,21 @@ msgid ""
 "{site}"
 msgstr ""
 
-#: src/Forms/FormRepository.php:512
+#: src/Forms/FormRepository.php:528
 msgid "Send"
 msgstr ""
 
-#: src/Forms/FormRepository.php:513
+#: src/Forms/FormRepository.php:529
 msgid "Thank you. Your message has been sent."
 msgstr ""
 
-#: src/Forms/FormRepository.php:514
-#: build/admin.js:52
+#: src/Forms/FormRepository.php:530
+#: build/admin.js:54
 msgid "Next"
 msgstr ""
 
-#: src/Forms/FormRepository.php:515
-#: build/admin.js:52
+#: src/Forms/FormRepository.php:531
+#: build/admin.js:54
 msgid "Back"
 msgstr ""
 
@@ -599,13 +600,13 @@ msgid "Formwerk: the form with the ID %d does not exist. Only you can see this n
 msgstr ""
 
 #: src/Frontend/Renderer.php:54
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Sending…"
 msgstr ""
 
 #. translators: 1: number of the current step, 2: number of steps, 3: title of the step.
 #: src/Frontend/Renderer.php:62
-#: build/admin.js:51
+#: build/admin.js:53
 #, php-format,js-format
 msgid "Step %1$s of %2$s: %3$s"
 msgstr ""
@@ -647,8 +648,8 @@ msgstr ""
 #: build/admin.js:31
 #: build/admin.js:33
 #: build/admin.js:37
-#: build/admin.js:52
-#: build/admin.js:53
+#: build/admin.js:54
+#: build/admin.js:55
 #, php-format,js-format
 msgid "Step %d"
 msgstr ""
@@ -795,12 +796,12 @@ msgstr ""
 
 #: src/Frontend/Renderer.php:426
 #: build/admin.js:6
-#: build/admin.js:50
+#: build/admin.js:52
 msgid "(required)"
 msgstr ""
 
 #: src/Frontend/Renderer.php:500
-#: build/admin.js:50
+#: build/admin.js:52
 msgid "Please choose"
 msgstr ""
 
@@ -845,34 +846,34 @@ msgid "Step %d: title"
 msgstr ""
 
 #: src/I18n/Wpml.php:289
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Text on the button to the next step"
 msgstr ""
 
 #: src/I18n/Wpml.php:290
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Text on the button to the previous step"
 msgstr ""
 
 #: src/I18n/Wpml.php:292
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Text on the send button"
 msgstr ""
 
 #: src/I18n/Wpml.php:293
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Message after sending"
 msgstr ""
 
 #: src/I18n/Wpml.php:295
 #: build/admin.js:37
-#: build/admin.js:56
+#: build/admin.js:58
 msgid "Confirmation: subject"
 msgstr ""
 
 #: src/I18n/Wpml.php:296
 #: build/admin.js:37
-#: build/admin.js:56
+#: build/admin.js:58
 msgid "Confirmation: text"
 msgstr ""
 
@@ -895,142 +896,142 @@ msgstr ""
 msgid "The copy was not saved. Open the form, save it once and try again."
 msgstr ""
 
-#: src/Rest/FormsController.php:257
+#: src/Rest/FormsController.php:261
 #: build/admin.js:39
 msgid "This file is larger than 1 MB. A form exported from Formwerk is much smaller; choose the right file."
 msgstr ""
 
-#: src/Rest/FormsController.php:264
+#: src/Rest/FormsController.php:268
 msgid "This file comes from a newer version of Formwerk. Update Formwerk on this site, then import it again."
 msgstr ""
 
-#: src/Rest/FormsController.php:266
+#: src/Rest/FormsController.php:270
 #: build/admin.js:39
 msgid "This file is not a form exported from Formwerk. Choose a file that was created with “Export”."
 msgstr ""
 
-#: src/Rest/FormsController.php:269
+#: src/Rest/FormsController.php:273
 msgid "The form was not imported. The file contains the problems listed below; correct them on the original site and export it again."
 msgstr ""
 
 #. translators: %s: list of placeholders.
-#: src/Rest/FormsController.php:320
+#: src/Rest/FormsController.php:325
 #, php-format
 msgid "These placeholders do not match any field and would be sent as they are: %s."
 msgstr ""
 
-#: src/Rest/FormsController.php:353
-#: src/Rest/FormsController.php:420
+#: src/Rest/FormsController.php:358
+#: src/Rest/FormsController.php:425
 msgid "This form no longer exists. It may have been deleted in another tab."
 msgstr ""
 
-#: src/Rest/FormsController.php:364
+#: src/Rest/FormsController.php:369
 msgid "Give the form a name, so you can find it again."
 msgstr ""
 
-#: src/Rest/FormsController.php:366
+#: src/Rest/FormsController.php:371
 msgid "Add at least one field that visitors can fill in."
 msgstr ""
 
-#: src/Rest/FormsController.php:368
+#: src/Rest/FormsController.php:373
 msgid "Give this field a label, so visitors know what to enter."
 msgstr ""
 
-#: src/Rest/FormsController.php:370
+#: src/Rest/FormsController.php:375
 msgid "Add at least one option to choose from."
 msgstr ""
 
-#: src/Rest/FormsController.php:372
+#: src/Rest/FormsController.php:377
 msgid "This field type is not supported. Remove the field and add it again."
 msgstr ""
 
-#: src/Rest/FormsController.php:374
+#: src/Rest/FormsController.php:379
 msgid "A form in steps needs at least one step. Add a step, or switch the form type to “Simple”."
 msgstr ""
 
-#: src/Rest/FormsController.php:376
+#: src/Rest/FormsController.php:381
 msgid "A form can have at most 20 steps. Remove some steps."
 msgstr ""
 
-#: src/Rest/FormsController.php:378
+#: src/Rest/FormsController.php:383
 msgid "This step has no field to fill in. Move a field into it, or remove the step."
 msgstr ""
 
-#: src/Rest/FormsController.php:380
+#: src/Rest/FormsController.php:385
 msgid "A condition looks at a field that was removed or comes later. A condition can only use fields that come before; choose another field or remove the rule."
 msgstr ""
 
-#: src/Rest/FormsController.php:382
+#: src/Rest/FormsController.php:387
 msgid "A condition compares in a way that does not fit its field. Choose another comparison."
 msgstr ""
 
-#: src/Rest/FormsController.php:384
+#: src/Rest/FormsController.php:389
 msgid "A condition is missing the value to compare with. Enter it, or remove the rule."
 msgstr ""
 
-#: src/Rest/FormsController.php:386
+#: src/Rest/FormsController.php:391
 msgid "A condition compares a number field with something that is not a number. Enter a number like 18 or 2.5."
 msgstr ""
 
-#: src/Rest/FormsController.php:388
+#: src/Rest/FormsController.php:393
 msgid "A condition compares a date field with something that is not a date. Choose a date."
 msgstr ""
 
-#: src/Rest/FormsController.php:390
+#: src/Rest/FormsController.php:395
 msgid "A condition uses an option that no longer exists. Choose one of the current options."
 msgstr ""
 
-#: src/Rest/FormsController.php:392
+#: src/Rest/FormsController.php:397
 msgid "A form can have at most 100 fields. Remove some fields."
 msgstr ""
 
-#: src/Rest/FormsController.php:394
+#: src/Rest/FormsController.php:399
 msgid "Enter the email address that should receive the submissions."
 msgstr ""
 
-#: src/Rest/FormsController.php:396
+#: src/Rest/FormsController.php:401
 msgid "Enter a subject for the notification email."
 msgstr ""
 
-#: src/Rest/FormsController.php:398
+#: src/Rest/FormsController.php:403
 msgid "The email text is empty. Insert {all_fields} to send every field."
 msgstr ""
 
-#: src/Rest/FormsController.php:400
+#: src/Rest/FormsController.php:405
 msgid "Enter complete email addresses, separated by commas, for example info@example.com."
 msgstr ""
 
-#: src/Rest/FormsController.php:402
+#: src/Rest/FormsController.php:407
 msgid "You can only send notifications to addresses an administrator allowed under “Formwerk → Access”. Ask an administrator to add the address, or keep the previous one."
 msgstr ""
 
-#: src/Rest/FormsController.php:404
+#: src/Rest/FormsController.php:409
 msgid "Only fixed email addresses can be used here, no placeholders. To send a copy to the person who filled in the form, switch on the confirmation in the “Confirmation” tab."
 msgstr ""
 
-#: src/Rest/FormsController.php:406
+#: src/Rest/FormsController.php:411
 msgid "The confirmation needs an email field in the form. Add one under “Fields”, or switch the confirmation off."
 msgstr ""
 
-#: src/Rest/FormsController.php:408
+#: src/Rest/FormsController.php:413
 msgid "Choose the email field whose address receives the confirmation."
 msgstr ""
 
-#: src/Rest/FormsController.php:410
+#: src/Rest/FormsController.php:415
 msgid "Enter a subject for the confirmation."
 msgstr ""
 
-#: src/Rest/FormsController.php:412
+#: src/Rest/FormsController.php:417
 msgid "The confirmation text is empty. Write a short thank-you, or switch the confirmation off."
 msgstr ""
 
 #. translators: %s: list of placeholders.
-#: src/Rest/FormsController.php:416
+#: src/Rest/FormsController.php:421
 #, php-format
 msgid "These placeholders do not match any field and would be sent as they are: %s. Remove them or insert a placeholder from the list."
 msgstr ""
 
-#: src/Rest/FormsController.php:422
+#: src/Rest/FormsController.php:427
 msgid "The form could not be saved. Please try again."
 msgstr ""
 
@@ -1445,9 +1446,9 @@ msgstr ""
 #: build/admin.js:1
 #: build/admin.js:5
 #: build/admin.js:15
-#: build/admin.js:49
-#: build/admin.js:56
-#: build/admin.js:59
+#: build/admin.js:51
+#: build/admin.js:58
+#: build/admin.js:62
 msgid "(no label)"
 msgstr ""
 
@@ -1587,9 +1588,9 @@ msgstr ""
 
 #: build/admin.js:4
 #: build/admin.js:29
-#: build/admin.js:48
-#: build/admin.js:57
-#: build/admin.js:62
+#: build/admin.js:50
+#: build/admin.js:60
+#: build/admin.js:65
 msgid "Error:"
 msgstr ""
 
@@ -1998,8 +1999,8 @@ msgid "Field %d (no label)"
 msgstr ""
 
 #: build/admin.js:37
-#: build/admin.js:56
-#: build/admin.js:57
+#: build/admin.js:58
+#: build/admin.js:60
 msgid "Name of the form"
 msgstr ""
 
@@ -2008,8 +2009,8 @@ msgid "Steps"
 msgstr ""
 
 #: build/admin.js:37
-#: build/admin.js:56
-#: build/admin.js:57
+#: build/admin.js:58
+#: build/admin.js:60
 msgid "Fields"
 msgstr ""
 
@@ -2026,7 +2027,7 @@ msgid "Notification: text"
 msgstr ""
 
 #: build/admin.js:37
-#: build/admin.js:56
+#: build/admin.js:58
 msgid "Confirmation: recipient"
 msgstr ""
 
@@ -2069,7 +2070,7 @@ msgstr ""
 #. translators: %s: name of the imported form.
 #: build/admin.js:40
 #, js-format
-msgid "“%s” was imported. Check who receives the notification before you add the form to a page: the addresses come from the other site."
+msgid "“%s” was imported. The addresses under “Send to” come from the site it was exported from: check them before you add the form to a page."
 msgstr ""
 
 #: build/admin.js:40
@@ -2081,54 +2082,84 @@ msgid "Import form"
 msgstr ""
 
 #: build/admin.js:40
-#: build/admin.js:52
+msgid "No form found."
+msgstr ""
+
+#. translators: %d: number of forms found.
+#: build/admin.js:41
+#, js-format
+msgid "%d form found."
+msgid_plural "%d forms found."
+msgstr[0] ""
+msgstr[1] ""
+
+#: build/admin.js:41
+#: build/admin.js:54
 msgid "Add form"
 msgstr ""
 
-#: build/admin.js:40
+#: build/admin.js:41
 msgid "Open form"
 msgstr ""
 
-#: build/admin.js:40
-#: build/admin.js:52
-#: build/admin.js:61
-#: build/admin.js:65
+#: build/admin.js:41
+#: build/admin.js:54
+#: build/admin.js:64
+#: build/admin.js:68
 msgid "Try again"
 msgstr ""
 
-#: build/admin.js:40
+#: build/admin.js:41
 msgid "Loading forms…"
 msgstr ""
 
-#: build/admin.js:40
+#: build/admin.js:41
 msgid "No forms yet"
 msgstr ""
 
-#: build/admin.js:40
+#: build/admin.js:41
 msgid "A form collects messages from visitors, for example a contact request or a registration. Every message is saved here and sent to you by email."
 msgstr ""
 
-#: build/admin.js:40
 #: build/admin.js:41
+msgid "Search forms"
+msgstr ""
+
+#: build/admin.js:41
+msgid "Search by name or ID"
+msgstr ""
+
+#: build/admin.js:41
+#: build/admin.js:43
 msgid "Shortcode"
 msgstr ""
 
-#: build/admin.js:40
 #: build/admin.js:41
+#: build/admin.js:43
 msgid "Fields to fill in"
 msgstr ""
 
-#: build/admin.js:40
 #: build/admin.js:41
+#: build/admin.js:43
 msgid "Last changed"
 msgstr ""
 
-#: build/admin.js:40
+#: build/admin.js:41
 msgid "Actions"
 msgstr ""
 
+#. translators: %s: search term.
+#: build/admin.js:42
+#, js-format
+msgid "No form matches “%s”."
+msgstr ""
+
+#: build/admin.js:42
+msgid "Show all forms"
+msgstr ""
+
 #. translators: %d: number of rejected spam attempts.
-#: build/admin.js:41
+#: build/admin.js:43
 #, js-format
 msgid "%d spam attempt rejected"
 msgid_plural "%d spam attempts rejected"
@@ -2136,354 +2167,372 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: form name.
-#: build/admin.js:42
+#: build/admin.js:44
 #, js-format
 msgid "Edit “%s”"
 msgstr ""
 
-#: build/admin.js:42
+#: build/admin.js:44
 msgid "Edit"
 msgstr ""
 
 #. translators: %s: name of the new form.
-#: build/admin.js:43
+#: build/admin.js:45
 #, js-format
 msgid "Copy saved as “%s”."
 msgstr ""
 
-#: build/admin.js:43
+#: build/admin.js:45
 msgid "The form was not copied."
 msgstr ""
 
 #. translators: %s: form name.
-#: build/admin.js:44
+#: build/admin.js:46
 #, js-format
 msgid "Duplicate “%s”"
 msgstr ""
 
-#: build/admin.js:44
+#: build/admin.js:46
 msgid "Duplicate"
 msgstr ""
 
 #. translators: %s: file name.
-#: build/admin.js:45
+#: build/admin.js:47
 #, js-format
 msgid "The file %s was downloaded."
 msgstr ""
 
-#: build/admin.js:45
+#: build/admin.js:47
 msgid "The form was not exported."
 msgstr ""
 
 #. translators: %s: form name.
-#: build/admin.js:46
+#: build/admin.js:48
 #, js-format
 msgid "Export “%s” as a file"
 msgstr ""
 
-#: build/admin.js:46
+#: build/admin.js:48
 msgid "Export"
 msgstr ""
 
 #. translators: %s: form name.
-#: build/admin.js:47
+#: build/admin.js:49
 #, js-format
 msgid "Delete “%s”"
 msgstr ""
 
-#: build/admin.js:47
+#: build/admin.js:49
 msgid "To show a form, paste its shortcode into a page, or add the “Formwerk form” block."
 msgstr ""
 
 #. translators: %s: form name.
-#: build/admin.js:48
+#: build/admin.js:50
 #, js-format
 msgid "Delete the form “%s”?"
 msgstr ""
 
-#: build/admin.js:48
+#: build/admin.js:50
 msgid "Pages that show this form will show nothing in its place. Submissions already received are kept. The form itself cannot be restored."
 msgstr ""
 
-#: build/admin.js:48
+#: build/admin.js:50
 msgid "The form was not deleted."
 msgstr ""
 
-#: build/admin.js:48
+#: build/admin.js:50
 msgid "Delete form"
 msgstr ""
 
-#: build/admin.js:48
+#: build/admin.js:50
 msgid "Form name"
 msgstr ""
 
-#: build/admin.js:48
+#: build/admin.js:50
 msgid "Page address"
 msgstr ""
 
-#: build/admin.js:48
+#: build/admin.js:50
 msgid "Date and time"
 msgstr ""
 
-#: build/admin.js:48
+#: build/admin.js:50
 msgid "Website name"
 msgstr ""
 
-#: build/admin.js:48
+#: build/admin.js:50
 msgid "Insert placeholder"
 msgstr ""
 
-#: build/admin.js:48
+#: build/admin.js:50
 msgid "Insert a placeholder into subject or text"
 msgstr ""
 
-#: build/admin.js:48
+#: build/admin.js:50
 msgid "All fields"
 msgstr ""
 
 #. translators: %s: field label.
-#: build/admin.js:49
+#: build/admin.js:51
 #, js-format
 msgid "Insert the answer to “%s”"
 msgstr ""
 
-#: build/admin.js:49
+#: build/admin.js:51
 msgid "New fields get their own placeholder once the form is saved. “All fields” already includes them."
 msgstr ""
 
-#: build/admin.js:49
+#: build/admin.js:51
 msgid "After sending the form, the person who filled it in gets an email from you, for example to confirm a registration. Replies to it reach the addresses under “Notification”."
 msgstr ""
 
-#: build/admin.js:49
+#: build/admin.js:51
 msgid "Send a confirmation"
 msgstr ""
 
-#: build/admin.js:49
+#: build/admin.js:51
 msgid "The form has no email field yet. Add one under “Fields”, so the confirmation knows where to go."
 msgstr ""
 
-#: build/admin.js:49
+#: build/admin.js:51
 msgid "Email address from field"
 msgstr ""
 
-#: build/admin.js:49
+#: build/admin.js:51
 msgid "Choose an email field"
 msgstr ""
 
-#: build/admin.js:49
+#: build/admin.js:51
 msgid "This field is optional. When it is left empty, no confirmation is sent."
 msgstr ""
 
-#: build/admin.js:49
-#: build/admin.js:50
-#: build/admin.js:56
-#: build/admin.js:61
+#: build/admin.js:51
+#: build/admin.js:52
+#: build/admin.js:58
+#: build/admin.js:64
 msgid "Subject"
 msgstr ""
 
-#: build/admin.js:49
-#: build/admin.js:50
-#: build/admin.js:56
+#: build/admin.js:51
+#: build/admin.js:52
+#: build/admin.js:58
 msgid "Email text"
 msgstr ""
 
-#: build/admin.js:49
+#: build/admin.js:51
 msgid "“All fields” adds a copy of everything the person entered."
 msgstr ""
 
-#: build/admin.js:49
+#: build/admin.js:51
 msgid "Every submission is saved under “Submissions” and also sent to you by email. If the visitor entered an email address, a reply to that email goes straight to them."
 msgstr ""
 
-#: build/admin.js:49
-#: build/admin.js:56
+#: build/admin.js:51
+#: build/admin.js:58
 msgid "Send to"
 msgstr ""
 
 #. translators: %s: list of allowed addresses and domains.
-#: build/admin.js:50
+#: build/admin.js:52
 #, js-format
 msgid "One or more email addresses, separated by commas. Allowed by your administrator: %s"
 msgstr ""
 
-#: build/admin.js:50
+#: build/admin.js:52
 msgid "One or more email addresses, separated by commas."
 msgstr ""
 
-#: build/admin.js:50
+#: build/admin.js:52
 msgid "{all_fields} lists every field with its label. Keep it in the text and no answer can be missing from the email."
 msgstr ""
 
-#: build/admin.js:50
-#: build/admin.js:57
+#: build/admin.js:52
+#: build/admin.js:60
 msgid "Preview"
 msgstr ""
 
-#: build/admin.js:50
+#: build/admin.js:52
 msgid "With these answers no step would be shown. Check the conditions of the steps."
 msgstr ""
 
-#: build/admin.js:50
+#: build/admin.js:52
 msgid "Layout and wording as visitors see them. Fonts and colours follow your website. You can type here to try it; nothing is sent."
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:54
 msgid "The form could not be loaded."
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:54
 msgid "Edit form"
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:54
 msgid "Back to all forms"
 msgstr ""
 
-#: build/admin.js:52
+#: build/admin.js:54
 msgid "Loading form…"
 msgstr ""
 
 #. translators: %d: number of the step.
-#: build/admin.js:54
+#: build/admin.js:56
 #, js-format
 msgid "Step %d added."
 msgstr ""
 
 #. translators: 1: step title, 2: new position, 3: number of steps.
-#: build/admin.js:55
+#: build/admin.js:57
 #, js-format
 msgid "Step “%1$s” is now step %2$d of %3$d."
 msgstr ""
 
 #. translators: 1: field label, 2: field type.
-#: build/admin.js:56
+#: build/admin.js:58
 #, js-format
 msgid "Field “%1$s” (%2$s)"
 msgstr ""
 
-#: build/admin.js:56
-#: build/admin.js:57
+#: build/admin.js:58
+#: build/admin.js:60
 msgid "Form type"
 msgstr ""
 
 #. translators: %s: tab title.
-#: build/admin.js:57
+#: build/admin.js:59
 #, js-format
 msgid "%s (needs attention)"
 msgstr ""
 
-#: build/admin.js:57
+#. translators: %s: tab title.
+#: build/admin.js:60
+#, js-format
+msgid "%s (check recipients)"
+msgstr ""
+
+#: build/admin.js:60
 msgid "Unsaved changes"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
+msgid "Imported: check and save"
+msgstr ""
+
+#: build/admin.js:60
 msgid "All changes saved"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Not saved yet"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
+msgid "This form was imported. The addresses under “Send to” come from the site it was exported from. Check them and save the form when they are right; only then does this note disappear."
+msgstr ""
+
+#: build/admin.js:60
 msgid "Form saved. To show it on your website, add the “Formwerk form” block to a page, or paste this shortcode:"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Form saved."
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "The form was not saved. Your changes are still here."
 msgstr ""
 
-#: build/admin.js:57
-#: build/admin.js:64
+#: build/admin.js:60
+#: build/admin.js:67
 msgid "Saving…"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Save form"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "For example “Contact” or “Course registration”"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Visitors do not see this name on the page. In emails it appears wherever {form} is used."
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Simple: all fields on one page"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "In steps: one step at a time, with Next and Back"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Steps suit long forms. Without JavaScript, visitors see all steps one below the other."
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "All points are corrected. Save the form now."
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
+msgid "Check recipients"
+msgstr ""
+
+#: build/admin.js:60
 msgid "Notification"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Confirmation"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Messages and spam protection"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Show"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Field settings"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Replaces the form once a submission was saved. Say what happens next, for example when you will reply."
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Spam protection"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Links allowed per submission"
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Spam often contains many links. Submissions with more links than this are rejected with a note to the sender. 0 means no limit."
 msgstr ""
 
-#: build/admin.js:57
+#: build/admin.js:60
 msgid "Undo"
 msgstr ""
 
 #. translators: %s: step title, or "Step 2".
-#: build/admin.js:58
+#: build/admin.js:61
 #, js-format
 msgid "“%s” removed. Its fields moved to the neighbouring step."
 msgstr ""
 
 #. translators: %s: field label.
-#: build/admin.js:59
+#: build/admin.js:62
 #, js-format
 msgid "Field “%s” removed."
 msgstr ""
 
 #. translators: %d: number of fields or steps.
-#: build/admin.js:60
+#: build/admin.js:63
 #, js-format
 msgid "%d condition used it and needs a new field now."
 msgid_plural "%d conditions used it and need a new field now."
@@ -2491,313 +2540,313 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: first email address, 2: number of further recipients.
-#: build/admin.js:61
+#: build/admin.js:64
 #, js-format
 msgid "%1$s and %2$d more"
 msgstr ""
 
-#: build/admin.js:61
+#: build/admin.js:64
 msgid "Show less"
 msgstr ""
 
-#: build/admin.js:61
+#: build/admin.js:64
 msgid "Show more"
 msgstr ""
 
-#: build/admin.js:61
+#: build/admin.js:64
 msgid "No failed emails so far. If an email from this website cannot be sent, it appears here with the reason. Test emails are listed too. Entries are removed after 30 days."
 msgstr ""
 
-#: build/admin.js:61
-#: build/admin.js:62
+#: build/admin.js:64
+#: build/admin.js:65
 msgid "Email log"
 msgstr ""
 
-#: build/admin.js:61
+#: build/admin.js:64
 msgid "Failed emails and test results, newest first"
 msgstr ""
 
-#: build/admin.js:61
+#: build/admin.js:64
 msgid "Time"
 msgstr ""
 
-#: build/admin.js:61
+#: build/admin.js:64
 msgid "Result"
 msgstr ""
 
-#: build/admin.js:61
+#: build/admin.js:64
 msgid "Recipient"
 msgstr ""
 
-#: build/admin.js:61
+#: build/admin.js:64
 msgid "Failed"
 msgstr ""
 
 #. translators: %d: number of log entries.
-#: build/admin.js:62
+#: build/admin.js:65
 #, js-format
 msgid "Show all %d entries"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Clear log"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Delete all log entries?"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "This cannot be undone."
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "The log could not be cleared."
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Delete entries"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Mail server (SMTP host)"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Encryption"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Port"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Server requires login"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Username"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Password"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Sender address"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Sender name"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Use this sender for every email"
 msgstr ""
 
-#: build/admin.js:62
+#: build/admin.js:65
 msgid "Fixed in wp-config.php."
 msgstr ""
 
 #. translators: %s: field label.
-#: build/admin.js:63
+#: build/admin.js:66
 #, js-format
 msgid "%s (required)"
 msgstr ""
 
 #. translators: %s: host name of the mail server.
-#: build/admin.js:64
+#: build/admin.js:67
 #, js-format
 msgid "Emails from this website are sent through %s."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Emails are currently not sent through the mail server, because the settings below are incomplete or invalid. The web server sends them instead, which often ends in spam folders."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "No mail server is set. Emails are sent by the web server, which often ends in spam folders."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Saved. Now send a test email below to check that the mail server accepts it."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Saved, but the mail server cannot be used yet. Emails are sent by the web server until this is corrected:"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Saved. No mail server is set, so emails are sent by the web server."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "The settings were not saved. Your entries are still here."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Some settings are fixed by the person who maintains this website (in the file wp-config.php). They are shown here but cannot be changed."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "The saved mail password can no longer be read. This can happen after the website was moved. Enter the password again in the “Password” field and save."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Mail server"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Emails sent through a real mailbox arrive more reliably and are less likely to land in spam. You get these details from your email provider."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "For example smtp.example.com. Leave empty to send email without a mail server."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "STARTTLS (usually port 587)"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "SSL/TLS (usually port 465)"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "None (not recommended)"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Follows the encryption. Change it only if your provider names a different port."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Almost every mail server does."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Often the full email address of the mailbox."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "A password is saved. Leave empty to keep it."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Stored encrypted in the database."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Note for developers: this website has no security keys in wp-config.php, so the key that protects the password lies in the same database. Add the keys, or set the password with the constant FORMWERK_SMTP_PASSWORD."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Sender"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Use the address of the mailbox above. Other addresses are often rejected or marked as spam."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Shown to recipients, for example the name of your website."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Also replaces senders that other plugins set. Switch this on if their emails are rejected."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Save settings"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "You have unsaved changes."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Copy details"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Copied."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "No mail server is set. The test is sent by the web server, the way WordPress sends email by default."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Sends a short email with the saved settings, so you can check that it arrives."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "The mail server settings above cannot be used yet. Until they are corrected, the test is sent by the web server and does not check the mail server."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Send a test email"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Save your changes first. The test always uses the saved settings."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "The test could not be started."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Send test to"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Send test email"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Conversation with the mail server (technical details)"
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Passwords and the email text are hidden. You can send these details to your email provider or developer."
 msgstr ""
 
-#: build/admin.js:64
+#: build/admin.js:67
 msgid "Conversation with the mail server"
 msgstr ""
 
 #. translators: %s: raw error message.
-#: build/admin.js:65
+#: build/admin.js:68
 #, js-format
 msgid "Error: %s"
 msgstr ""
 
-#: build/admin.js:65
+#: build/admin.js:68
 msgid "Leave without saving?"
 msgstr ""
 
-#: build/admin.js:65
+#: build/admin.js:68
 msgid "Your changes to this form have not been saved and will be lost."
 msgstr ""
 
-#: build/admin.js:65
+#: build/admin.js:68
 msgid "Discard changes"
 msgstr ""
 
-#: build/admin.js:65
+#: build/admin.js:68
 msgid "Keep editing"
 msgstr ""
 
-#: build/admin.js:65
+#: build/admin.js:68
 msgid "The settings could not be loaded."
 msgstr ""
 
-#: build/admin.js:65
+#: build/admin.js:68
 msgid "The log could not be loaded."
 msgstr ""
 
-#: build/admin.js:65
+#: build/admin.js:68
 msgid "Loading settings…"
 msgstr ""
 
