@@ -166,7 +166,8 @@ export default function Preview( {
 	messages,
 	submitLabel,
 } ) {
-	const [ current, setCurrent ] = useState( 0 );
+	// The step shown, by ID: steps before it may come and go with the answers.
+	const [ current, setCurrent ] = useState( null );
 	const [ answers, setAnswers ] = useState( {} );
 	if ( fields.length === 0 ) {
 		return null;
@@ -177,7 +178,37 @@ export default function Preview( {
 	const active = inSteps
 		? steps.filter( ( item ) => visible.steps[ item.id ] !== false )
 		: [];
-	const index = inSteps ? Math.min( current, active.length - 1 ) : 0;
+	if ( inSteps && ! active.length ) {
+		// Possible while a condition is being built: every step hides itself.
+		return (
+			<section
+				className="formwerk-preview"
+				aria-label={ __( 'Preview', 'formwerk' ) }
+			>
+				<h3 className="formwerk-preview__title">
+					{ __( 'Preview', 'formwerk' ) }
+				</h3>
+				<p className="formwerk-hint">
+					{ __(
+						'With these answers no step would be shown. Check the conditions of the steps.',
+						'formwerk'
+					) }
+				</p>
+			</section>
+		);
+	}
+	let index = inSteps
+		? active.findIndex( ( item ) => item.id === current )
+		: 0;
+	if ( inSteps && index < 0 ) {
+		// The step shown was hidden: show the nearest one before it.
+		const position = steps.findIndex( ( item ) => item.id === current );
+		index = Math.max(
+			0,
+			active.filter( ( item ) => steps.indexOf( item ) < position )
+				.length - 1
+		);
+	}
 	const step = inSteps ? active[ index ] : null;
 	const shown = fields.filter(
 		( field ) =>
@@ -234,7 +265,9 @@ export default function Preview( {
 						<button
 							type="button"
 							className="button"
-							onClick={ () => setCurrent( index - 1 ) }
+							onClick={ () =>
+								setCurrent( active[ index - 1 ].id )
+							}
 						>
 							{ messages?.back || __( 'Back', 'formwerk' ) }
 						</button>
@@ -250,7 +283,9 @@ export default function Preview( {
 						<button
 							type="button"
 							className="button button-primary"
-							onClick={ () => setCurrent( index + 1 ) }
+							onClick={ () =>
+								setCurrent( active[ index + 1 ].id )
+							}
 						>
 							{ messages?.next || __( 'Next', 'formwerk' ) }
 						</button>

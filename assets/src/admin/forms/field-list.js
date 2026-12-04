@@ -26,8 +26,10 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 
 import ConditionsEditor, {
+	conditionProblem,
 	hasConditions,
 	sourcesFor,
+	summarize,
 } from './conditions-editor';
 import { moveField, moveToStep, stepMove } from './layout';
 import { FIELD_TYPES, hasValue, typeLabel } from './types';
@@ -486,7 +488,17 @@ export default function FieldList( {
 				( inSteps && field.step !== steps[ steps.length - 1 ].id )
 			}
 			isSelected={ field.id === selectedId }
-			hasError={ errorIds.includes( field.id ) }
+			hasError={
+				errorIds.includes( field.id ) ||
+				// Known before saving: a rule looks at a field it cannot use.
+				Boolean(
+					conditionProblem(
+						field,
+						sourcesFor( fields, field ),
+						fields
+					)
+				)
+			}
 			onSelect={ () => onSelect( field.id ) }
 			onMove={ move }
 			onRemove={ () => onRemove( field.id ) }
@@ -547,9 +559,23 @@ export default function FieldList( {
 					const conditionError = stepConditionErrors.find(
 						( item ) => item.step === step.id
 					);
+					const stepSources = sourcesFor(
+						fields,
+						null,
+						{ id: step.id, index: stepIndex },
+						steps
+					);
+					const conditionBroken = Boolean(
+						conditionProblem( step, stepSources, fields )
+					);
 					const conditionOpen =
 						openStepCondition === step.id ||
-						Boolean( conditionError );
+						Boolean( conditionError ) ||
+						conditionBroken;
+					const conditionSummary = summarize(
+						step.conditions,
+						fields
+					);
 					// Known before saving: a step needs a field to fill in, not only a heading.
 					const nothingToFill =
 						inStep.length > 0 &&
@@ -560,7 +586,9 @@ export default function FieldList( {
 						<section
 							key={ step.id }
 							className={ `formwerk-step-area${
-								error || conditionError ? ' has-error' : ''
+								error || conditionError || conditionBroken
+									? ' has-error'
+									: ''
 							}` }
 							aria-labelledby={ `formwerk-step-${ step.id }-heading` }
 						>
@@ -674,7 +702,7 @@ export default function FieldList( {
 									{ error.message }
 								</p>
 							) }
-							{ stepIndex > 0 && (
+							{ ( stepIndex > 0 || hasConditions( step ) ) && (
 								<div className="formwerk-step-area__condition">
 									<Button
 										variant="tertiary"
@@ -691,10 +719,14 @@ export default function FieldList( {
 										}
 										__next40pxDefaultSize
 									>
-										{ hasConditions( step )
-											? __(
-													'Condition: shown only when its rules apply',
-													'formwerk'
+										{ conditionSummary
+											? sprintf(
+													/* translators: %s: short form of the condition, like: “Course” is “Advanced”. */
+													__(
+														'Condition: %s',
+														'formwerk'
+													),
+													conditionSummary
 											  )
 											: __(
 													'Condition: always shown',
@@ -703,20 +735,13 @@ export default function FieldList( {
 									</Button>
 									{ conditionOpen && (
 										<div
+											className="formwerk-step-area__condition-panel"
 											id={ `formwerk-step-${ step.id }-condition-panel` }
 										>
 											<ConditionsEditor
 												id={ `formwerk-step-${ step.id }-condition` }
 												condition={ step.conditions }
-												sources={ sourcesFor(
-													fields,
-													null,
-													{
-														id: step.id,
-														index: stepIndex,
-													},
-													steps
-												) }
+												sources={ stepSources }
 												fields={ fields }
 												forStep
 												error={

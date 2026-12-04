@@ -74,8 +74,18 @@ const sortErrors = ( list, fields ) =>
 		return index( a ) - index( b );
 	} );
 
+// Focuses an element; for a group (like a condition), its first invalid or first control.
 const focusById = ( id, delay = 60 ) =>
-	window.setTimeout( () => document.getElementById( id )?.focus(), delay );
+	window.setTimeout( () => {
+		const element = document.getElementById( id );
+		const controls = 'input, select, textarea, button';
+		const target =
+			! element || element.matches( `${ controls }, [tabindex]` )
+				? element
+				: element.querySelector( '[aria-invalid="true"]' ) ||
+				  element.querySelector( controls );
+		target?.focus();
+	}, delay );
 
 export default function Builder( {
 	formId,
@@ -451,58 +461,23 @@ export default function Builder( {
 	const removeField = ( id ) => {
 		const index = form.fields.findIndex( ( field ) => field.id === id );
 		const field = form.fields[ index ];
-		// Rules that look at the removed field go with it; undo brings them back.
-		const affected = [];
-		const strip = ( item ) => {
-			const rules = item.conditions?.rules || [];
-			if ( ! rules.some( ( rule ) => rule.field === id ) ) {
-				return item;
-			}
-			affected.push( { id: item.id, conditions: item.conditions } );
-			return {
-				...item,
-				conditions: {
-					...item.conditions,
-					rules: rules.filter( ( rule ) => rule.field !== id ),
-				},
-			};
-		};
-		const fields = form.fields
-			.filter( ( item ) => item.id !== id )
-			.map( strip );
-		const steps = ( form.steps || [] ).map( strip );
-		setForm( ( current ) => ( {
-			...current,
-			steps,
-			fields: arrange( fields, current, steps ),
-		} ) );
+		const fields = form.fields.filter( ( item ) => item.id !== id );
+		setFields( fields );
 		dropErrors( ( error ) => error.field === id );
-		setRemoved( { field, index, affected } );
+		// Rules that look at the field stay and are marked, so nothing becomes shown or
+		// required unnoticed. Undo makes them valid again. The snackbar says so and is read out.
+		const users = [ ...form.fields, ...( form.steps || [] ) ].filter(
+			( item ) =>
+				( item.conditions?.rules || [] ).some(
+					( rule ) => rule.field === id
+				)
+		).length;
+		setRemoved( { field, index, users } );
 		const next = fields[ index ] || fields[ index - 1 ];
 		if ( selectedId === id ) {
 			setSelectedId( next?.id || null );
 		}
 		focusById( next ? `formwerk-row-${ next.id }` : 'formwerk-add-field' );
-		speak(
-			sprintf(
-				/* translators: %s: field label. */
-				__( 'Field “%s” removed.', 'formwerk' ),
-				field.label || __( '(no label)', 'formwerk' )
-			) +
-				( affected.length
-					? ' ' +
-					  sprintf(
-							/* translators: %d: number of fields or steps. */
-							_n(
-								'The rules about it were removed from %d condition.',
-								'The rules about it were removed from %d conditions.',
-								affected.length,
-								'formwerk'
-							),
-							affected.length
-					  )
-					: '' )
-		);
 	};
 
 	const undoRemove = () => {
@@ -510,14 +485,19 @@ export default function Builder( {
 			return;
 		}
 		if ( removed.step ) {
-			// The step comes back with its fields. Changes made since stay: other step titles,
-			// field contents, and fields added in the meantime (removed ones stay removed).
-			const titles = new Map(
-				form.steps.map( ( step ) => [ step.id, step.title ] )
+			// The step comes back with its fields. Changes made since stay: other steps' titles
+			// and conditions, field contents, and fields added in the meantime (removed ones
+			// stay removed).
+			const current = new Map(
+				form.steps.map( ( step ) => [ step.id, step ] )
 			);
 			const steps = removed.before.steps.map( ( step ) =>
-				titles.has( step.id )
-					? { ...step, title: titles.get( step.id ) }
+				current.has( step.id )
+					? {
+							...step,
+							title: current.get( step.id ).title,
+							conditions: current.get( step.id ).conditions,
+					  }
 					: step
 			);
 			const before = new Map(
@@ -543,24 +523,9 @@ export default function Builder( {
 			setRemoved( null );
 			return;
 		}
-		const conditions = new Map(
-			( removed.affected || [] ).map( ( item ) => [
-				item.id,
-				item.conditions,
-			] )
-		);
-		const restore = ( item ) =>
-			conditions.has( item.id )
-				? { ...item, conditions: conditions.get( item.id ) }
-				: item;
-		const fields = form.fields.map( restore );
+		const fields = [ ...form.fields ];
 		fields.splice( removed.index, 0, removed.field );
-		const steps = ( form.steps || [] ).map( restore );
-		setForm( ( current ) => ( {
-			...current,
-			steps,
-			fields: arrange( fields, current, steps ),
-		} ) );
+		setFields( fields );
 		selectField( removed.field.id );
 		focusById( `formwerk-row-${ removed.field.id }` );
 		setRemoved( null );
@@ -606,15 +571,13 @@ export default function Builder( {
 		let target = 'formwerk-form-title';
 		if ( error.field ) {
 			selectField( error.field );
-			target = `formwerk-field-${ error.field }-${
-				{
-					options_required: 'options',
-					condition_source: 'condition',
-					condition_op: 'condition',
-					condition_value: 'condition',
-					condition_option: 'condition',
-				}[ error.code ] || 'label'
-			}`;
+			let part = 'label';
+			if ( error.code === 'options_required' ) {
+				part = 'options';
+			} else if ( error.code.startsWith( 'condition_' ) ) {
+				part = 'condition';
+			}
+			target = `formwerk-field-${ error.field }-${ part }`;
 		} else if ( error.path === 'steps' ) {
 			if ( error.step && error.code.startsWith( 'condition_' ) ) {
 				setOpenStepCondition( error.step );
@@ -1251,7 +1214,20 @@ export default function Builder( {
 									__( 'Field “%s” removed.', 'formwerk' ),
 									removed.field.label ||
 										__( '(no label)', 'formwerk' )
-							  ) }
+							  ) +
+							  ( removed.users
+									? ' ' +
+									  sprintf(
+											/* translators: %d: number of fields or steps. */
+											_n(
+												'%d condition used it and needs a new field now.',
+												'%d conditions used it and need a new field now.',
+												removed.users,
+												'formwerk'
+											),
+											removed.users
+									  )
+									: '' ) }
 					</Snackbar>
 				</div>
 			) }

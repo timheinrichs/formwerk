@@ -5,7 +5,8 @@ import {
 	TextControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { __, sprintf } from '@wordpress/i18n';
+import { useRef } from '@wordpress/element';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { OPS_WITH_VALUE, opsFor } from '../../shared/conditions';
 import { hasOptions, hasValue } from './types';
@@ -16,6 +17,10 @@ const controlProps = {
 };
 
 export const MAX_RULES = 20;
+
+// The same checks as Conditions::order() on the server.
+const NUMBER = /^-?[0-9]+([.,][0-9]+)?$/;
+const DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
 export const hasConditions = ( item ) =>
 	Boolean( item?.conditions?.rules?.length );
@@ -33,15 +38,21 @@ function opLabel( op, type ) {
 			return __( 'is not', 'formwerk' );
 		case 'contains':
 			return type === 'checkboxes'
-				? __( 'has chosen', 'formwerk' )
+				? __( 'has ticked', 'formwerk' )
 				: __( 'contains', 'formwerk' );
 		case 'filled':
-			return type === 'consent'
-				? __( 'is checked', 'formwerk' )
+			if ( type === 'consent' ) {
+				return __( 'is checked', 'formwerk' );
+			}
+			return hasOptions( type )
+				? __( 'has something chosen', 'formwerk' )
 				: __( 'is filled in', 'formwerk' );
 		case 'empty':
-			return type === 'consent'
-				? __( 'is not checked', 'formwerk' )
+			if ( type === 'consent' ) {
+				return __( 'is not checked', 'formwerk' );
+			}
+			return hasOptions( type )
+				? __( 'has nothing chosen', 'formwerk' )
 				: __( 'is empty', 'formwerk' );
 		case 'greater':
 			return type === 'date'
@@ -55,12 +66,13 @@ function opLabel( op, type ) {
 	return op;
 }
 
-// A rule that fits its source: same comparison if allowed, else the first one; an option
-// as value when the field offers options.
-function fitRule( rule, source ) {
+// A rule that fits its source: same comparison if allowed, else the first one. The value stays
+// only for a field of the same type; a field with options gets its first option.
+function fitRule( rule, source, previousType = null ) {
 	const ops = opsFor( source?.type );
 	const op = ops.includes( rule.op ) ? rule.op : ops[ 0 ] || 'filled';
-	let value = OPS_WITH_VALUE.includes( op ) ? rule.value || '' : '';
+	const keep = previousType === null || previousType === source?.type;
+	let value = OPS_WITH_VALUE.includes( op ) && keep ? rule.value || '' : '';
 	if (
 		OPS_WITH_VALUE.includes( op ) &&
 		hasOptions( source?.type ) &&
@@ -103,33 +115,115 @@ export function sourcesFor( fields, target, step = null, steps = null ) {
  * @param {Object}   rule    Rule.
  * @param {Object[]} sources Fields the rule may look at.
  * @param {Object[]} fields  All fields.
- * @return {string} Problem, or ''.
+ * @return {{message: string, part: string}|null} Problem and the part it is about ('field' or 'value').
  */
 function ruleProblem( rule, sources, fields ) {
 	const source = sources.find( ( field ) => field.id === rule.field );
 	if ( ! source ) {
-		return fields.some( ( field ) => field.id === rule.field )
-			? __(
-					'This field now comes later. Choose a field that comes before.',
-					'formwerk'
-			  )
-			: __( 'This field was removed. Choose another field.', 'formwerk' );
+		return {
+			part: 'field',
+			message: fields.some( ( field ) => field.id === rule.field )
+				? __(
+						'This field now comes later. Choose a field that comes before.',
+						'formwerk'
+				  )
+				: __(
+						'This field was removed. Choose another field, or remove the rule.',
+						'formwerk'
+				  ),
+		};
 	}
-	if ( OPS_WITH_VALUE.includes( rule.op ) ) {
-		if ( rule.value.trim() === '' ) {
-			return __( 'Enter the value to compare with.', 'formwerk' );
-		}
-		if (
-			hasOptions( source.type ) &&
-			! optionsOf( source ).includes( rule.value )
-		) {
-			return __(
-				'This option no longer exists. Choose one of the current options.',
-				'formwerk'
-			);
+	if ( ! OPS_WITH_VALUE.includes( rule.op ) ) {
+		return null;
+	}
+	const value = rule.value.trim();
+	let message = '';
+	if ( value === '' ) {
+		message = __( 'Enter the value to compare with.', 'formwerk' );
+	} else if (
+		hasOptions( source.type ) &&
+		! optionsOf( source ).includes( rule.value )
+	) {
+		message = __(
+			'This option no longer exists. Choose one of the current options.',
+			'formwerk'
+		);
+	} else if ( source.type === 'number' && ! NUMBER.test( value ) ) {
+		message = __( 'Enter a number, like 18 or 2.5.', 'formwerk' );
+	} else if ( source.type === 'date' && ! DATE.test( value ) ) {
+		message = __( 'Choose a date.', 'formwerk' );
+	}
+	return message ? { part: 'value', message } : null;
+}
+
+/**
+ * The first problem of a field's or step's condition, or ''.
+ *
+ * @param {Object}   item    Field or step with `conditions`.
+ * @param {Object[]} sources Fields its rules may look at.
+ * @param {Object[]} fields  All fields.
+ * @return {string} Problem.
+ */
+export function conditionProblem( item, sources, fields ) {
+	for ( const rule of item?.conditions?.rules || [] ) {
+		const problem = ruleProblem( rule, sources, fields );
+		if ( problem ) {
+			return problem.message;
 		}
 	}
 	return '';
+}
+
+/**
+ * A condition in a few words, for a collapsed step: “Course” is “Advanced” and 1 more.
+ *
+ * @param {Object}   condition Condition.
+ * @param {Object[]} fields    All fields.
+ * @return {string} Summary, or '' without rules.
+ */
+export function summarize( condition, fields ) {
+	const rules = condition?.rules || [];
+	if ( ! rules.length ) {
+		return '';
+	}
+	const [ first ] = rules;
+	const source = fields.find( ( field ) => field.id === first.field );
+	const type = source?.type || 'text';
+	/* translators: %s: a field label or a value, in quotation marks. */
+	const quote = ( text ) => sprintf( __( '“%s”', 'formwerk' ), text );
+	let text = `${ quote( fieldName( source ) ) } ${ opLabel(
+		first.op,
+		type
+	) }`;
+	if ( OPS_WITH_VALUE.includes( first.op ) && first.value ) {
+		text += ` ${ quote( first.value ) }`;
+	}
+	if ( rules.length > 1 ) {
+		const more =
+			condition.mode === 'any'
+				? sprintf(
+						/* translators: %d: number of further rules. */
+						_n(
+							'or %d more rule',
+							'or %d more rules',
+							rules.length - 1,
+							'formwerk'
+						),
+						rules.length - 1
+				  )
+				: sprintf(
+						/* translators: %d: number of further rules. */
+						_n(
+							'and %d more rule',
+							'and %d more rules',
+							rules.length - 1,
+							'formwerk'
+						),
+						rules.length - 1
+				  );
+		text += ` ${ more }`;
+	}
+	return text;
 }
 
 function Rule( {
@@ -147,6 +241,11 @@ function Rule( {
 	const problem = ruleProblem( rule, sources, fields );
 	const type = source?.type || known?.type || 'text';
 	const needsValue = OPS_WITH_VALUE.includes( rule.op );
+	const problemId = `${ id }-problem`;
+	const invalid = ( part ) =>
+		problem?.part === part
+			? { 'aria-invalid': 'true', 'aria-describedby': problemId }
+			: {};
 
 	const fieldOptions = sources.map( ( field ) => ( {
 		value: field.id,
@@ -187,6 +286,7 @@ function Rule( {
 		valueControl = (
 			<SelectControl
 				{ ...controlProps }
+				{ ...invalid( 'value' ) }
 				label={ __( 'Value', 'formwerk' ) }
 				value={ rule.value }
 				options={ choices }
@@ -197,6 +297,7 @@ function Rule( {
 		valueControl = (
 			<TextControl
 				{ ...controlProps }
+				{ ...invalid( 'value' ) }
 				label={ __( 'Value', 'formwerk' ) }
 				type={ type === 'date' ? 'date' : 'text' }
 				inputMode={ type === 'number' ? 'decimal' : undefined }
@@ -209,7 +310,7 @@ function Rule( {
 	return (
 		<fieldset
 			className={ `formwerk-rule${ problem ? ' has-error' : '' }` }
-			aria-describedby={ problem ? `${ id }-problem` : undefined }
+			aria-describedby={ problem ? problemId : undefined }
 		>
 			<legend className="formwerk-rule__legend">
 				{ sprintf(
@@ -221,6 +322,7 @@ function Rule( {
 			<div className="formwerk-rule__controls">
 				<SelectControl
 					{ ...controlProps }
+					{ ...invalid( 'field' ) }
 					id={ `${ id }-field` }
 					label={ __( 'Field', 'formwerk' ) }
 					value={ rule.field }
@@ -229,7 +331,8 @@ function Rule( {
 						onChange(
 							fitRule(
 								{ ...rule, field: value },
-								sources.find( ( field ) => field.id === value )
+								sources.find( ( field ) => field.id === value ),
+								type
 							)
 						)
 					}
@@ -249,8 +352,8 @@ function Rule( {
 				{ valueControl }
 			</div>
 			{ problem && (
-				<p className="formwerk-field-error" id={ `${ id }-problem` }>
-					{ problem }
+				<p className="formwerk-field-error" id={ problemId }>
+					{ problem.message }
 				</p>
 			) }
 			<Button
@@ -270,7 +373,7 @@ function Rule( {
  * at least one, apply.
  *
  * @param {Object}   props           Props.
- * @param {string}   props.id        Base for element IDs; `${ id }` is the toggle.
+ * @param {string}   props.id        ID of the wrapper; jumps to errors land in it.
  * @param {Object}   props.condition Condition: { mode, rules }.
  * @param {Object[]} props.sources   Fields the rules may look at.
  * @param {Object[]} props.fields    All fields, to name rules that point elsewhere.
@@ -287,16 +390,43 @@ export default function ConditionsEditor( {
 	error = '',
 	onChange,
 } ) {
+	// Rules of a switched-off condition, so switching it on again brings them back.
+	const stash = useRef( {} );
 	const rules = condition?.rules || [];
 	const mode = condition?.mode === 'any' ? 'any' : 'all';
 	const isOn = rules.length > 0;
 	const set = ( next ) => onChange( { mode, rules, ...next } );
+	const focusIn = ( selector ) =>
+		window.setTimeout(
+			() =>
+				document
+					.getElementById( id )
+					?.querySelector( selector )
+					?.focus(),
+			80
+		);
 
 	const newRule = () => {
 		const source = sources[ sources.length - 1 ];
 		return fitRule(
 			{ field: source?.id || '', op: '', value: '' },
 			source
+		);
+	};
+
+	const toggle = ( checked ) => {
+		if ( checked ) {
+			const kept = stash.current[ id ];
+			set( kept?.rules?.length ? kept : { rules: [ newRule() ] } );
+			return;
+		}
+		stash.current[ id ] = { mode, rules };
+		set( { rules: [] } );
+		speak(
+			__(
+				'Condition switched off. Always shown now. Switch it on again to get the rules back.',
+				'formwerk'
+			)
 		);
 	};
 
@@ -319,20 +449,22 @@ export default function ConditionsEditor( {
 				? __( 'Rule removed.', 'formwerk' )
 				: __( 'Rule removed. Always shown now.', 'formwerk' )
 		);
-		window.setTimeout(
-			() =>
-				document
-					.getElementById(
-						next.length
-							? `${ id }-rule-${ Math.min(
-									index,
-									next.length - 1
-							  ) }-field`
-							: id
-					)
-					?.focus(),
-			80
-		);
+		if ( next.length ) {
+			window.setTimeout(
+				() =>
+					document
+						.getElementById(
+							`${ id }-rule-${ Math.min(
+								index,
+								next.length - 1
+							) }-field`
+						)
+						?.focus(),
+				80
+			);
+		} else {
+			focusIn( 'input[type="checkbox"]' );
+		}
 	};
 
 	const toggleLabel = forStep
@@ -341,10 +473,9 @@ export default function ConditionsEditor( {
 
 	if ( ! sources.length && ! isOn ) {
 		return (
-			<div className="formwerk-conditions">
+			<div className="formwerk-conditions" id={ id }>
 				<ToggleControl
 					__nextHasNoMarginBottom
-					id={ id }
 					label={ toggleLabel }
 					checked={ false }
 					disabled
@@ -366,15 +497,12 @@ export default function ConditionsEditor( {
 	}
 
 	return (
-		<div className="formwerk-conditions">
+		<div className="formwerk-conditions" id={ id }>
 			<ToggleControl
 				__nextHasNoMarginBottom
-				id={ id }
 				label={ toggleLabel }
 				checked={ isOn }
-				onChange={ ( checked ) =>
-					set( { rules: checked ? [ newRule() ] : [] } )
-				}
+				onChange={ toggle }
 				help={
 					isOn
 						? undefined
@@ -441,7 +569,9 @@ export default function ConditionsEditor( {
 						variant="secondary"
 						icon="plus"
 						onClick={ addRule }
-						disabled={ rules.length >= MAX_RULES }
+						disabled={
+							rules.length >= MAX_RULES || ! sources.length
+						}
 						accessibleWhenDisabled
 						__next40pxDefaultSize
 					>

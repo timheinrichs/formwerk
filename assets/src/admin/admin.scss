@@ -879,7 +879,21 @@ $error: #cc1818;
 		padding-left: 0;
 	}
 
+}
+
+// Framed, so its "Add rule" does not read as part of the field list below.
+.formwerk-step-area__condition-panel {
+	margin-top: 8px;
+	padding: 12px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 2px;
+
 	.formwerk-conditions {
-		margin-top: 8px;
+		margin-bottom: 0;
+	}
+
+	.formwerk-rule {
+		background: #f6f7f7;
 	}
 }
