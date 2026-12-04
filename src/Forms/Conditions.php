@@ -329,11 +329,13 @@ final class Conditions {
 				if ( Schema::has_options( (string) $source['type'] ) && ! in_array( $rule['value'], $source['options'], true ) ) {
 					return 'condition_option';
 				}
-				if ( in_array( $rule['op'], array( 'greater', 'less' ), true ) && null === self::order( (string) $source['type'], $rule['value'], $rule['value'] ) ) {
-					return 'condition_value';
+				// Numbers and dates compare by value; a value that is neither could never match.
+				$type = (string) $source['type'];
+				if ( in_array( $type, array( 'number', 'date' ), true ) && null === self::order( $type, $rule['value'], $rule['value'] ) ) {
+					return 'date' === $type ? 'condition_date' : 'condition_number';
 				}
 			}
-		}
+		}//end foreach
 
 		return '';
 	}

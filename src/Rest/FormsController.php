@@ -233,6 +233,10 @@ final class FormsController {
 				return __( 'A condition compares in a way that does not fit its field. Choose another comparison.', 'formwerk' );
 			case 'condition_value':
 				return __( 'A condition is missing the value to compare with. Enter it, or remove the rule.', 'formwerk' );
+			case 'condition_number':
+				return __( 'A condition compares a number field with something that is not a number. Enter a number like 18 or 2.5.', 'formwerk' );
+			case 'condition_date':
+				return __( 'A condition compares a date field with something that is not a date. Choose a date.', 'formwerk' );
 			case 'condition_option':
 				return __( 'A condition uses an option that no longer exists. Choose one of the current options.', 'formwerk' );
 			case 'too_many_fields':

@@ -226,6 +226,14 @@ final class ConditionsTest extends TestCase {
 		$this->assertSame( array( 'days' => 'condition_value' ), $codes( self::rule( 'course', 'is' ) ) );
 		$this->assertSame( array( 'days' => 'condition_option' ), $codes( self::rule( 'course', 'is', 'Expert' ) ) );
 
+		$number = static function ( array $rule ): array {
+			$fields = self::fields( array(), array( 'rules' => array( $rule ) ) );
+			return array_column( Conditions::errors( $fields, array(), false ), 'code', 'field' );
+		};
+		$this->assertSame( array( 'note' => 'condition_number' ), $number( self::rule( 'days', 'greater', '18 Jahre' ) ) );
+		$this->assertSame( array( 'note' => 'condition_number' ), $number( self::rule( 'days', 'is', 'zwei' ) ) );
+		$this->assertSame( array(), $number( self::rule( 'days', 'less', '2,5' ) ) );
+
 		$heading = self::fields( array(), array( 'rules' => array( self::rule( 'ok', 'filled' ) ) ) );
 		$this->assertSame( array(), Conditions::errors( $heading, array(), false ) );
 	}
