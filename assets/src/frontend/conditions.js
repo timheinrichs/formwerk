@@ -53,16 +53,40 @@ function answerOf( form, name, type ) {
  * @param {HTMLFormElement} form            Form.
  * @param {Object}          helpers         Functions shared with the form script.
  * @param {Function}        helpers.clear   Removes the errors of the given field names.
- * @param {Function}        helpers.changed Called after fields or steps were shown or hidden.
+ * @param {Function}        helpers.changed Called after every evaluation; may return a sentence to announce.
  * @return {Function|null} Evaluates again; null when the form has no conditions.
  */
 export function setupConditions( form, { clear, changed } ) {
 	if ( ! form.querySelector( '[data-formwerk-if]' ) ) {
 		return null;
 	}
+	// The sentences "Only needed if …" are for the form without the script. Hidden, and no
+	// longer read out as the description of their field or step.
 	form.querySelectorAll( '[data-formwerk-condition-hint]' ).forEach(
 		( hint ) => {
 			hint.hidden = true;
+			form.querySelectorAll( '[aria-describedby]' ).forEach(
+				( element ) => {
+					const ids = element
+						.getAttribute( 'aria-describedby' )
+						.split( ' ' )
+						.filter( ( id ) => id && id !== hint.id );
+					if ( ids.length ) {
+						element.setAttribute(
+							'aria-describedby',
+							ids.join( ' ' )
+						);
+					} else {
+						element.removeAttribute( 'aria-describedby' );
+					}
+				}
+			);
+		}
+	);
+	// A shown field is required again in the usual way, so it gets the usual mark.
+	form.querySelectorAll( '[data-formwerk-required-if]' ).forEach(
+		( mark ) => {
+			mark.hidden = false;
 		}
 	);
 
@@ -71,6 +95,17 @@ export function setupConditions( form, { clear, changed } ) {
 	live.className = 'formwerk-form__live';
 	live.setAttribute( 'aria-live', 'polite' );
 	form.append( live );
+	let pending = 0;
+	// Emptied first, so the same sentence is read out again when it comes back.
+	const say = ( message ) => {
+		live.textContent = '';
+		window.clearTimeout( pending );
+		if ( message ) {
+			pending = window.setTimeout( () => {
+				live.textContent = message;
+			}, 100 );
+		}
+	};
 
 	const rules = new Map();
 	form.querySelectorAll( '[data-formwerk-if]' ).forEach( ( element ) =>
@@ -130,12 +165,21 @@ export function setupConditions( form, { clear, changed } ) {
 		if ( hidden.length ) {
 			clear( hidden );
 		}
-		if ( announce && shown.length && form.dataset.formwerkShown ) {
-			live.textContent = form.dataset.formwerkShown.replace( '%s', () =>
-				shown.filter( Boolean ).join( ', ' )
+		const messages = [];
+		if ( shown.length && form.dataset.formwerkShown ) {
+			messages.push(
+				form.dataset.formwerkShown.replace( '%s', () =>
+					shown.filter( Boolean ).join( ', ' )
+				)
 			);
 		}
-		changed();
+		const stepMessage = changed();
+		if ( stepMessage ) {
+			messages.push( stepMessage );
+		}
+		if ( announce && ( messages.length || hidden.length ) ) {
+			say( messages.join( ' ' ) );
+		}
 	};
 
 	form.addEventListener( 'input', () => evaluate( true ) );

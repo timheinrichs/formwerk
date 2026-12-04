@@ -35,6 +35,10 @@ export function opsFor( type ) {
 	}
 }
 
+function asciiTrim( text ) {
+	return String( text ).replace( /^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, '' );
+}
+
 function isEmpty( answer ) {
 	return (
 		answer === null ||
@@ -91,8 +95,9 @@ export function matches( op, type, answer, target = '' ) {
 			( op === 'is' || op === 'contains' ) && answer.includes( target )
 		);
 	}
-	const value = String( answer ).trim();
-	const wanted = String( target ).trim();
+	// Only ASCII white space, as PHP's trim() on the server.
+	const value = asciiTrim( answer );
+	const wanted = asciiTrim( target );
 	switch ( op ) {
 		case 'is':
 			if ( type === 'number' ) {

@@ -367,6 +367,8 @@
 // Conditions. Without the script every field is shown with a sentence that
 // says when it is needed; the script hides it and the fields that do not apply.
 :where(.formwerk-field__condition) {
+	// Under a step's legend it sits in the step's grid: across all columns.
+	grid-column: 1 / -1;
 	margin: 0 0 0.5em;
 	font-size: 0.9em;
 	font-style: italic;

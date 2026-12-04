@@ -84,6 +84,32 @@ export function setupSteps( form, { check, show, clear } ) {
 		return -1;
 	};
 
+	// A hidden step still counts while the answers it depends on can change, that is while
+	// they sit in the current step or a later one. It drops out once they are given.
+	const stepOf = ( name ) =>
+		steps.findIndex( ( step ) =>
+			step.querySelector(
+				`[data-formwerk-name="${ window.CSS.escape( name ) }"]`
+			)
+		);
+	const sources = new Map(
+		steps.map( ( step ) => {
+			let rules = [];
+			try {
+				rules =
+					JSON.parse( step.dataset.formwerkIf || '{}' ).rules || [];
+			} catch ( error ) {
+				rules = [];
+			}
+			return [ step, rules.map( ( rule ) => stepOf( rule.name ) ) ];
+		} )
+	);
+	const isOpen = ( step ) =>
+		isOn( step ) ||
+		sources.get( step ).some( ( index ) => index >= current );
+	const titleOf = ( step ) =>
+		step.querySelector( '.formwerk-step__title' )?.textContent || '';
+
 	const namesOf = ( step ) =>
 		[ ...step.querySelectorAll( '[data-formwerk-name]' ) ].map(
 			( field ) => field.dataset.formwerkName
@@ -101,14 +127,14 @@ export function setupSteps( form, { check, show, clear } ) {
 		steps.forEach( ( step, position ) => {
 			step.hidden = position !== current;
 		} );
-		const last = after( current ) === -1;
+		const last = ! steps.some(
+			( step, position ) => position > current && isOpen( step )
+		);
 		back.hidden = before( current ) === -1;
 		next.hidden = last;
 		submit.hidden = ! last;
-		const title =
-			steps[ current ].querySelector( '.formwerk-step__title' )
-				?.textContent || '';
-		const shown = steps.filter( isOn );
+		const title = titleOf( steps[ current ] );
+		const shown = steps.filter( isOpen );
 		const position = Math.max( 0, shown.indexOf( steps[ current ] ) ) + 1;
 		label.textContent = format( data.formwerkProgress, [
 			position,
@@ -149,6 +175,9 @@ export function setupSteps( form, { check, show, clear } ) {
 		// No answer (offline, server error): go on anyway. The check when sending counts.
 		if ( after( from ) !== -1 ) {
 			go( after( from ) );
+		} else {
+			// The steps still counted turned out not to be needed: this was the last one.
+			form.requestSubmit();
 		}
 	};
 
@@ -187,11 +216,27 @@ export function setupSteps( form, { check, show, clear } ) {
 		isLast: () => after( current ) === -1,
 		forward,
 		// Conditions changed: the number of steps, and whether this one is the last, may differ.
+		// Returns a sentence to announce when a step was added or dropped.
 		refresh() {
+			const was = steps.filter( isOpen );
 			const target = isOn( steps[ current ] )
 				? current
 				: before( current );
 			go( Math.max( 0, target ), { focus: false, keepStatus: true } );
+			const now = steps.filter( isOpen );
+			const added = now.filter( ( step ) => ! was.includes( step ) );
+			const dropped = was.filter( ( step ) => ! now.includes( step ) );
+			return [
+				[ added, data.formwerkStepAdded ],
+				[ dropped, data.formwerkStepDropped ],
+			]
+				.filter( ( [ list, template ] ) => list.length && template )
+				.map( ( [ list, template ] ) =>
+					template.replace( '%s', () =>
+						list.map( titleOf ).join( ', ' )
+					)
+				)
+				.join( ' ' );
 		},
 		// Shows the step that holds an element, e.g. a field named in the error summary.
 		reveal( element ) {
