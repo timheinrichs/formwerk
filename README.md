@@ -89,6 +89,13 @@ without the plugin.
    rows, and a field that no longer fits starts the next row, so two 50 % fields share a row, and so do a 33 % and
    a 25 % one. In narrow forms every field takes the full width, in medium ones at most two share a row.
    **Preview** shows the form the way visitors see it.
+   Field types: one-line text, email address, phone number, web address, several lines of text, dropdown, options,
+   checkboxes, consent checkbox, number, date, time of day, hidden field, and heading or note. A **web address**
+   without `https://` is completed (`www.example.com` → `https://www.example.com`); addresses with umlauts and ports
+work. It does not count against the link limit of the spam protection, and it is left out of the confirmation
+email, so the confirmation cannot carry someone else's link. A **hidden field** is not shown
+   to visitors; it sends its value with every submission, for example where a visitor came from (see
+   [Filling in fields in advance](#filling-in-fields-in-advance)).
    In a form in steps, each step is its own area with a title. Drag fields from one step into another, use the arrow
    buttons (at the edge of a step a field moves into the next one), or choose the **Step** in the field settings.
    Removing a step moves its fields to the step next to it, and **Undo** brings it back. Switching back to **Simple**
@@ -118,16 +125,37 @@ JavaScript, all steps appear one below the other and the form is sent as one pag
 Every field (also a heading or note) and every step except the first can be shown only under a condition, for
 example "Days" only when "Course" is "Advanced". A condition has one or more rules, and either all of them or at
 least one must apply. A rule compares an earlier answer: *is*, *is not*, *contains* (for checkboxes: *has chosen*),
-*is filled in*, *is empty*, and for numbers and dates *greater/after* and *less/before*. Rules only look at fields
+*is filled in*, *is empty*, and for numbers, dates and times *greater/after/later* and *less/before/earlier*. Rules only look at fields
 that come before, for a step at fields of earlier steps, so conditions never depend on each other in a circle.
 
-A hidden field is never required, and its answer is neither stored nor sent; `{all_fields}` lists only what the
-visitor saw. A rule that looks at a hidden field sees an empty answer. Steps that a condition hides are skipped; a
+A field that a condition hides is never required, and its answer is neither stored nor sent; `{all_fields}` lists only what the
+visitor saw. A rule that looks at such a field sees an empty answer. A hidden field (the field type) can be the source of a
+rule, but has no condition of its own and always belongs to the first step, so its value is always sent. Steps that a condition hides are skipped; a
 step still counts in "Step 2 of 3" while the answers it depends on can change, and visitors hear when one is added
 or dropped. Without JavaScript every field is shown with a short sentence that says when it is needed (or required),
 and the server applies the same rules when the form is sent. Removing a field that a rule uses leaves the rule in
 place, marked: the form cannot be saved until it points at another field, or until **Undo** brings the field back.
 A confirmation email whose address field was hidden is not sent, also not later from the submission.
+
+### Filling in fields in advance
+
+Text, email, phone, web address, number, date, time, dropdown, options and hidden fields can start with a value.
+Consent checkboxes cannot: consent has to be given by the visitor. Checkboxes cannot either. The value comes from,
+in this order:
+
+1. **The address of the page**, if **Take the value from the page address** is on in the field settings. The
+   parameter is the field name: `https://example.com/registration/?course=Advanced` fills the field `course`. This
+   is done in the browser, so cached pages never show the values of another visitor; without JavaScript, values
+   from the address are not used. Names WordPress reads from addresses itself (`name`, `page`, `s`, `year`, …)
+   cannot be used this way; the builder says so, and the shortcode and block still work for these fields.
+2. **The shortcode or the block** on this page: `[formwerk id="12" course="Advanced" source="flyer"]`, or the panel
+   **Fill in advance** in the block settings. The same form can start differently on different pages.
+3. **The default value** in the field settings.
+
+For dropdowns and options the value must be one of the options exactly; other values are ignored, like values that
+do not fit the field, and the field keeps the value it would otherwise start with. Visitors can change every value they see. A hidden field's value can be changed by anyone
+who edits the page in their browser: treat it as a hint, not as proof. After an attempt without JavaScript the form
+shows what the visitor entered, not the values given in advance.
 
 ### Placeholders
 
@@ -186,7 +214,7 @@ So they cannot send submissions to themselves. Recipients that a form already ha
 ### Confirmation email
 
 The confirmation goes to an address anyone can type in, in the name of your website. So Formwerk sends it as plain
-text, and does not send it when the entries contain a web address, or when two confirmations already went to the
+text, leaves out web address fields, and does not send it when other entries contain a web address, or when two confirmations already went to the
 same address or twenty from the same form in the last hour. The submission is stored either way and the list says
 why no confirmation went out; you can still send it by hand. Change the limits with `formwerk_confirmation_limits`.
 
