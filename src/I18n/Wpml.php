@@ -134,6 +134,9 @@ final class Wpml {
 				$labels[] = $t( (string) $option, self::option_name( $field, (string) $option ) );
 			}
 			$form['fields'][ $index ]['option_labels'] = $labels;
+			if ( self::translates_default( $field ) ) {
+				$form['fields'][ $index ]['default'] = $t( (string) $field['default'], $key . '-default' );
+			}
 		}
 		$form['title'] = $t( (string) $form['title'], 'form-title' );
 		foreach ( $form['steps'] ?? array() as $index => $step ) {
@@ -275,6 +278,10 @@ final class Wpml {
 			$add( $key . '-placeholder', $field['placeholder'], sprintf( __( 'Field “%s”: example', 'formwerk' ), $name ) );
 			/* translators: %s: field label. */
 			$add( $key . '-content', $field['content'], sprintf( __( 'Field “%s”: text', 'formwerk' ), $name ), 'AREA' );
+			if ( self::translates_default( $field ) ) {
+				/* translators: %s: field label. */
+				$add( $key . '-default', $field['default'], sprintf( __( 'Field “%s”: default value', 'formwerk' ), $name ), 'textarea' === $field['type'] ? 'AREA' : 'LINE' );
+			}
 			foreach ( $field['options'] as $option ) {
 				/* translators: %s: field label. */
 				$add( self::option_name( $field, (string) $option ), $option, sprintf( __( 'Field “%s”: option', 'formwerk' ), $name ) );
@@ -326,6 +333,16 @@ final class Wpml {
 			'title'     => sprintf( __( 'Formwerk – %s', 'formwerk' ), (string) $form['title'] ),
 			'edit_link' => admin_url( 'admin.php?page=' . FormsPage::SLUG . '&form=' . (int) $form['id'] ),
 		);
+	}
+
+	/**
+	 * Whether the default value of a field is text people read: in text fields it is, in choice
+	 * and hidden fields it is data that has to stay as it is.
+	 *
+	 * @param array<string, mixed> $field Field.
+	 */
+	private static function translates_default( array $field ): bool {
+		return in_array( $field['type'], array( 'text', 'textarea' ), true ) && '' !== (string) ( $field['default'] ?? '' );
 	}
 
 	/**

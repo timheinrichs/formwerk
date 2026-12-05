@@ -6,6 +6,7 @@
 import './frontend.scss';
 import { setupSteps } from './steps';
 import { setupConditions } from './conditions';
+import { setupPrefill } from './prefill';
 
 // A page token older than this is replaced as soon as someone starts filling in the form.
 // Younger tokens stay: replacing them would restart the minimum time a person needs.
@@ -226,6 +227,8 @@ function enhance( form ) {
 			return null;
 		}
 	};
+	// Values from the address come first, so conditions start from them.
+	setupPrefill( form );
 	// Fields and steps that depend on earlier answers. Set up before the steps, so the
 	// step navigation starts with the right number of steps.
 	let steps = null;

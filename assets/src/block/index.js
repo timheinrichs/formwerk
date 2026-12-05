@@ -1,5 +1,6 @@
 /**
  * Block "Formwerk form": choose a form, see it in the editor, render it on the server.
+ * Fields can start with values given here, like the shortcode's [formwerk id="12" course="Basics"].
  */
 import apiFetch from '@wordpress/api-fetch';
 import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
@@ -10,10 +11,118 @@ import {
 	Placeholder,
 	SelectControl,
 	Spinner,
+	TextControl,
 } from '@wordpress/components';
 import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
+
+// Same list as Schema::PREFILL_TYPES.
+const PREFILL_TYPES = [
+	'text',
+	'email',
+	'tel',
+	'url',
+	'number',
+	'date',
+	'time',
+	'textarea',
+	'select',
+	'radio',
+	'hidden',
+];
+
+// One control per field that can start with a value on this page.
+function PrefillPanel( { formId, values, onChange } ) {
+	const [ fields, setFields ] = useState( null );
+
+	useEffect( () => {
+		setFields( null );
+		if ( ! formId ) {
+			return;
+		}
+		let current = true;
+		apiFetch( { path: `/formwerk/v1/forms/${ formId }` } )
+			.then( ( form ) => {
+				if ( current ) {
+					setFields(
+						( form.fields || [] ).filter(
+							( field ) =>
+								field.name &&
+								PREFILL_TYPES.includes( field.type )
+						)
+					);
+				}
+			} )
+			.catch( () => current && setFields( [] ) );
+		return () => {
+			current = false;
+		};
+	}, [ formId ] );
+
+	if ( ! fields || ! fields.length ) {
+		return null;
+	}
+	const set = ( name ) => ( value ) => {
+		const next = { ...values, [ name ]: value };
+		if ( value === '' ) {
+			delete next[ name ];
+		}
+		onChange( next );
+	};
+
+	return (
+		<PanelBody title={ __( 'Fill in advance', 'formwerk' ) }>
+			<p>
+				{ __(
+					'Fields start with these values on this page. Leave a field empty to use its default value.',
+					'formwerk'
+				) }
+			</p>
+			{ fields.map( ( field ) => {
+				const common = {
+					label: field.label || field.name,
+					value: values?.[ field.name ] || '',
+					onChange: set( field.name ),
+					__nextHasNoMarginBottom: true,
+					__next40pxDefaultSize: true,
+				};
+				if ( [ 'select', 'radio' ].includes( field.type ) ) {
+					return (
+						<SelectControl
+							key={ field.id }
+							{ ...common }
+							options={ [
+								{
+									value: '',
+									label: __( 'Default', 'formwerk' ),
+								},
+								...field.options.map( ( option ) => ( {
+									value: option,
+									label: option,
+								} ) ),
+							] }
+						/>
+					);
+				}
+				return (
+					<TextControl
+						key={ field.id }
+						{ ...common }
+						type={
+							[ 'date', 'time', 'email', 'url' ].includes(
+								field.type
+							)
+								? field.type
+								: 'text'
+						}
+						placeholder={ field.default || undefined }
+					/>
+				);
+			} ) }
+		</PanelBody>
+	);
+}
 
 function Edit( { attributes, setAttributes } ) {
 	const [ forms, setForms ] = useState( null );
@@ -43,7 +152,8 @@ function Edit( { attributes, setAttributes } ) {
 			label={ __( 'Form', 'formwerk' ) }
 			value={ String( attributes.formId ) }
 			onChange={ ( value ) =>
-				setAttributes( { formId: Number( value ) } )
+				// Values belong to the fields of one form; another form starts without them.
+				setAttributes( { formId: Number( value ), values: {} } )
 			}
 			options={ [
 				{ value: '0', label: __( 'Choose a form', 'formwerk' ) },
@@ -122,6 +232,11 @@ function Edit( { attributes, setAttributes } ) {
 					<PanelBody title={ __( 'Form', 'formwerk' ) }>
 						{ select }
 					</PanelBody>
+					<PrefillPanel
+						formId={ isDeleted ? 0 : attributes.formId }
+						values={ attributes.values || {} }
+						onChange={ ( values ) => setAttributes( { values } ) }
+					/>
 				</InspectorControls>
 			) }
 			{ content }
@@ -136,7 +251,10 @@ registerBlockType( 'formwerk/form', {
 	icon: 'feedback',
 	category: 'widgets',
 	keywords: [ __( 'contact', 'formwerk' ), __( 'registration', 'formwerk' ) ],
-	attributes: { formId: { type: 'number', default: 0 } },
+	attributes: {
+		formId: { type: 'number', default: 0 },
+		values: { type: 'object', default: {} },
+	},
 	supports: { html: false, align: [ 'wide', 'full' ] },
 	edit: Edit,
 	save: () => null,

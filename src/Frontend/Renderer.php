@@ -27,11 +27,14 @@ final class Renderer {
 	 * @param array<string, mixed> $state  Result of an earlier attempt without JavaScript: 'status', 'message', 'errors', 'values'.
 	 * @param bool                 $styled Whether Formwerk's own look is switched on.
 	 * @param string               $lang   WPML language code of the page, or ''.
+	 * @param array<string, mixed> $given  Values from the shortcode or block, by field name.
 	 */
-	public function render( array $form, string $dom_id, string $token, array $state = array(), bool $styled = false, string $lang = '' ): string {
-		$id      = (int) $form['id'];
-		$errors  = isset( $state['errors'] ) && is_array( $state['errors'] ) ? $state['errors'] : array();
-		$values  = isset( $state['values'] ) && is_array( $state['values'] ) ? $state['values'] : array();
+	public function render( array $form, string $dom_id, string $token, array $state = array(), bool $styled = false, string $lang = '', array $given = array() ): string {
+		$id       = (int) $form['id'];
+		$errors   = isset( $state['errors'] ) && is_array( $state['errors'] ) ? $state['errors'] : array();
+		$restored = isset( $state['values'] ) && is_array( $state['values'] );
+		// What the visitor entered in an earlier attempt wins over every value given in advance.
+		$values  = $restored ? $state['values'] : Prefill::values( $form['fields'], $given );
 		$classes = 'formwerk-form' . ( $styled ? ' formwerk-form--styled' : '' );
 
 		if ( 'ok' === ( $state['status'] ?? '' ) ) {
@@ -45,7 +48,7 @@ final class Renderer {
 
 		$steps = self::steps( $form );
 		$html  = sprintf(
-			'<form class="%1$s" id="%2$s" method="post" action="%3$s" novalidate data-formwerk-form="%4$d" data-formwerk-api="%5$s" data-formwerk-sending="%6$s"%7$s%8$s>',
+			'<form class="%1$s" id="%2$s" method="post" action="%3$s" novalidate data-formwerk-form="%4$d" data-formwerk-api="%5$s" data-formwerk-sending="%6$s"%7$s%8$s%9$s>',
 			esc_attr( $classes . ( array() !== $steps ? ' formwerk-form--steps' : '' ) ),
 			esc_attr( $dom_id ),
 			esc_url( admin_url( 'admin-post.php' ) ),
@@ -73,7 +76,9 @@ final class Renderer {
 					/* translators: %s: title of a step that an answer just made unnecessary. */
 					esc_attr__( 'One step less: %s.', 'formwerk' )
 				)
-				: ''
+				: '',
+			// Tells the script not to fill in values from the address over the ones entered before.
+			$restored ? ' data-formwerk-restored' : ''
 		);
 
 		$html .= $this->summary( $dom_id, (string) ( $state['message'] ?? '' ), $errors, $form['fields'] );
@@ -266,6 +271,8 @@ final class Renderer {
 			$value = (string) $source['option_labels'][ $index ];
 		} elseif ( 'date' === $type && '' !== $value ) {
 			$value = (string) mysql2date( (string) get_option( 'date_format' ), $value );
+		} elseif ( 'time' === $type && '' !== $value ) {
+			$value = (string) mysql2date( (string) get_option( 'time_format' ), '2000-01-01 ' . $value . ':00' );
 		}
 		$choice = Schema::has_options( $type );
 
@@ -284,6 +291,10 @@ final class Renderer {
 					/* translators: 1: label of a date field, 2: a date. */
 					return sprintf( __( '“%1$s” is on %2$s', 'formwerk' ), $label, $value );
 				}
+				if ( 'time' === $type ) {
+					/* translators: 1: label of a time field, 2: a time of day. */
+					return sprintf( __( '“%1$s” is at %2$s', 'formwerk' ), $label, $value );
+				}
 				if ( 'number' === $type ) {
 					/* translators: 1: label of a number field, 2: a number. */
 					return sprintf( __( '“%1$s” is %2$s', 'formwerk' ), $label, $value );
@@ -298,6 +309,10 @@ final class Renderer {
 				if ( 'date' === $type ) {
 					/* translators: 1: label of a date field, 2: a date. */
 					return sprintf( __( '“%1$s” is not on %2$s', 'formwerk' ), $label, $value );
+				}
+				if ( 'time' === $type ) {
+					/* translators: 1: label of a time field, 2: a time of day. */
+					return sprintf( __( '“%1$s” is not at %2$s', 'formwerk' ), $label, $value );
 				}
 				if ( 'number' === $type ) {
 					/* translators: 1: label of a number field, 2: a number. */
@@ -326,12 +341,20 @@ final class Renderer {
 					/* translators: %s: label of a form field. */
 					: sprintf( __( '“%s” is empty', 'formwerk' ), $label );
 			case 'greater':
+				if ( 'time' === $type ) {
+					/* translators: 1: label of a time field, 2: a time of day. */
+					return sprintf( __( '“%1$s” is later than %2$s', 'formwerk' ), $label, $value );
+				}
 				return 'date' === $type
 					/* translators: 1: label of a date field, 2: a date. */
 					? sprintf( __( '“%1$s” is after %2$s', 'formwerk' ), $label, $value )
 					/* translators: 1: label of a number field, 2: a number. */
 					: sprintf( __( '“%1$s” is greater than %2$s', 'formwerk' ), $label, $value );
 			case 'less':
+				if ( 'time' === $type ) {
+					/* translators: 1: label of a time field, 2: a time of day. */
+					return sprintf( __( '“%1$s” is earlier than %2$s', 'formwerk' ), $label, $value );
+				}
 				return 'date' === $type
 					/* translators: 1: label of a date field, 2: a date. */
 					? sprintf( __( '“%1$s” is before %2$s', 'formwerk' ), $label, $value )
@@ -427,8 +450,21 @@ final class Renderer {
 		) : '';
 		$help     = '' !== $help_id ? sprintf( '<p class="formwerk-field__help" id="%s">%s</p>', esc_attr( $help_id ), self::e( (string) $field['help'] ) ) : '';
 		$error_el = sprintf( '<p class="formwerk-field__error" id="%s"%s>%s</p>', esc_attr( $error_id ), '' === $error ? ' hidden' : '', esc_html( $error ) );
-		$wrapper  = sprintf( ' data-formwerk-name="%s"', esc_attr( (string) $field['name'] ) ) . $condition;
-		$help     = $hint . $help;
+		$wrapper  = sprintf( ' data-formwerk-name="%s"', esc_attr( (string) $field['name'] ) ) . $condition
+			// The script fills these fields from the address of the page; the parameter is the field name.
+			. ( ! empty( $field['prefill'] ) ? ' data-formwerk-prefill' : '' );
+		$help = $hint . $help;
+
+		if ( 'hidden' === $type ) {
+			return sprintf(
+				'<div class="%1$s"%2$s hidden><input type="hidden" id="%3$s" name="%4$s" value="%5$s"></div>',
+				esc_attr( $classes ),
+				$wrapper,
+				esc_attr( $control ),
+				esc_attr( $name ),
+				self::e( is_scalar( $value ) ? (string) $value : '' )
+			);
+		}
 
 		$describedby = implode( ' ', array_filter( array( $hint_id, $help_id, '' !== $error ? $error_id : '' ) ) );
 		$described   = ( '' !== $describedby ? ' aria-describedby="' . esc_attr( $describedby ) . '"' : '' )
@@ -509,7 +545,7 @@ final class Renderer {
 			}
 			$input .= '</select>';
 		} else {
-			$input_type = in_array( $type, array( 'email', 'tel', 'date' ), true ) ? $type : 'text';
+			$input_type = in_array( $type, array( 'email', 'tel', 'url', 'date', 'time' ), true ) ? $type : 'text';
 			$input      = sprintf(
 				'<input type="%s"%s value="%s"%s>',
 				$input_type,

@@ -108,6 +108,11 @@ final class Controller {
 					'type'    => 'integer',
 					'default' => 0,
 				),
+				// Values the form starts with on this page, by field name.
+				'values' => array(
+					'type'    => 'object',
+					'default' => array(),
+				),
 			),
 			'style_handles'   => array( 'formwerk-frontend' ),
 			'render_callback' => array( $this, 'block' ),
@@ -128,27 +133,30 @@ final class Controller {
 	 */
 	public function block( $attributes ): string {
 		$form_id = is_array( $attributes ) ? (int) ( $attributes['formId'] ?? 0 ) : 0;
+		$values  = is_array( $attributes ) && is_array( $attributes['values'] ?? null ) ? Prefill::from_attributes( $attributes['values'] ) : array();
 
-		return 0 === $form_id ? '' : sprintf( '<div %s>%s</div>', get_block_wrapper_attributes(), $this->render_form( $form_id ) );
+		return 0 === $form_id ? '' : sprintf( '<div %s>%s</div>', get_block_wrapper_attributes(), $this->render_form( $form_id, $values ) );
 	}
 
 	/**
-	 * Shortcode [formwerk id="12"].
+	 * Shortcode [formwerk id="12"]. Further attributes fill fields by name: [formwerk id="12" course="Basics"].
 	 *
 	 * @param mixed $attributes Shortcode attributes.
 	 */
 	public function shortcode( $attributes ): string {
-		$attributes = shortcode_atts( array( 'id' => 0 ), is_array( $attributes ) ? $attributes : array(), self::SHORTCODE );
+		$attributes = is_array( $attributes ) ? $attributes : array();
+		$form_id    = (int) shortcode_atts( array( 'id' => 0 ), $attributes, self::SHORTCODE )['id'];
 
-		return $this->render_form( (int) $attributes['id'] );
+		return $this->render_form( $form_id, Prefill::from_attributes( $attributes ) );
 	}
 
 	/**
 	 * HTML of a form, including the result of an attempt without JavaScript.
 	 *
-	 * @param int $form_id Form ID.
+	 * @param int                  $form_id Form ID.
+	 * @param array<string, mixed> $values  Values the form starts with, by field name.
 	 */
-	public function render_form( int $form_id ): string {
+	public function render_form( int $form_id, array $values = array() ): string {
 		$form = $this->forms->find( $form_id );
 		if ( null === $form ) {
 			// Visitors see nothing; people who can fix it see why.
@@ -173,7 +181,7 @@ final class Controller {
 		$state  = isset( $flash['target'] ) && $flash['target'] === $dom_id ? $flash : array();
 		$styled = get_option( self::STYLE_OPTION ) === self::STYLE_OWN;
 
-		return $this->renderer->render( ( new Wpml() )->translate( $form ), $dom_id, $this->handler->token( $form_id ), $state, $styled, Wpml::current_language() );
+		return $this->renderer->render( ( new Wpml() )->translate( $form ), $dom_id, $this->handler->token( $form_id ), $state, $styled, Wpml::current_language(), $values );
 	}
 
 	/**

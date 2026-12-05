@@ -132,6 +132,12 @@ final class ConditionsTest extends TestCase {
 			'empty number not greater' => array( 'greater', 'number', '', '-5', false ),
 			'date after'               => array( 'greater', 'date', '2026-12-01', '2026-11-30', true ),
 			'date before'              => array( 'less', 'date', '2026-12-01', '2026-11-30', false ),
+			'time later'               => array( 'greater', 'time', '14:30', '09:00', true ),
+			'time earlier'             => array( 'less', 'time', '08:59', '09:00', true ),
+			'time is'                  => array( 'is', 'time', '09:00', '09:00', true ),
+			'time not comparable'      => array( 'greater', 'time', '9 Uhr', '08:00', false ),
+			'hidden is ignores case'   => array( 'is', 'hidden', 'Newsletter', 'newsletter', true ),
+			'url contains'             => array( 'contains', 'url', 'https://example.com/kurs', 'example', true ),
 		);
 	}
 
@@ -275,5 +281,54 @@ final class ConditionsTest extends TestCase {
 		$this->assertSame( array( 'filled', 'empty' ), Conditions::ops_for( 'consent' ) );
 		$this->assertContains( 'greater', Conditions::ops_for( 'date' ) );
 		$this->assertNotContains( 'greater', Conditions::ops_for( 'text' ) );
+	}
+
+	public function test_time_fields_compare_by_time(): void {
+		$this->assertContains( 'greater', Conditions::ops_for( 'time' ) );
+		$this->assertContains( 'contains', Conditions::ops_for( 'url' ) );
+		$this->assertContains( 'is', Conditions::ops_for( 'hidden' ) );
+
+		$fields = static function ( string $value ): array {
+			return Schema::normalize(
+				array(
+					array(
+						'id'    => 'start',
+						'type'  => 'time',
+						'label' => 'Start',
+					),
+					array(
+						'id'         => 'note',
+						'type'       => 'text',
+						'label'      => 'Note',
+						'conditions' => array( 'rules' => array( self::rule( 'start', 'greater', $value ) ) ),
+					),
+				)
+			)['fields'];
+		};
+		$this->assertSame( array(), Conditions::errors( $fields( '12:00' ), array(), false ) );
+		$this->assertSame( 'condition_time', Conditions::errors( $fields( 'noon' ), array(), false )[0]['code'] ?? null );
+	}
+
+	public function test_a_hidden_field_can_be_a_source(): void {
+		$fields = Schema::normalize(
+			array(
+				array(
+					'id'      => 'source',
+					'type'    => 'hidden',
+					'label'   => 'Source',
+					'default' => 'newsletter',
+				),
+				array(
+					'id'         => 'code',
+					'type'       => 'text',
+					'label'      => 'Code',
+					'conditions' => array( 'rules' => array( self::rule( 'source', 'is', 'newsletter' ) ) ),
+				),
+			)
+		)['fields'];
+
+		$this->assertSame( array(), Conditions::errors( $fields, array(), false ) );
+		$this->assertTrue( Conditions::visible( $fields, array(), array( 'source' => 'newsletter' ), false )['fields']['code'] );
+		$this->assertFalse( Conditions::visible( $fields, array(), array( 'source' => 'website' ), false )['fields']['code'] );
 	}
 }

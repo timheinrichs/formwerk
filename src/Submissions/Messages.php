@@ -38,8 +38,12 @@ final class Messages {
 				return __( 'Please enter a phone number using digits, for example 0221 123456.', 'formwerk' );
 			case 'number_invalid':
 				return __( 'Please enter a number using digits only.', 'formwerk' );
+			case 'url_invalid':
+				return __( 'Please enter a web address, for example www.example.com.', 'formwerk' );
 			case 'date_invalid':
 				return __( 'Please enter a valid date.', 'formwerk' );
+			case 'time_invalid':
+				return __( 'Please enter a time of day, for example 14:30.', 'formwerk' );
 			case 'option_invalid':
 				return __( 'Please choose one of the listed options.', 'formwerk' );
 			case 'too_long':

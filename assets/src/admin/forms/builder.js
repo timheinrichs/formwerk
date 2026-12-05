@@ -428,7 +428,11 @@ export default function Builder( {
 	const addField = ( type, stepId = null ) => {
 		const field = {
 			...createField( type ),
-			step: stepId || form.steps?.[ form.steps.length - 1 ]?.id || '',
+			// A hidden field always belongs to the first step, so its value is always sent.
+			step:
+				( type === 'hidden' ? form.steps?.[ 0 ]?.id : stepId ) ||
+				form.steps?.[ form.steps.length - 1 ]?.id ||
+				'',
 		};
 		setFields( [ ...form.fields, field ] );
 		// The confirmation is on but has no email field to go to yet: this one is it.
@@ -574,6 +578,10 @@ export default function Builder( {
 			let part = 'label';
 			if ( error.code === 'options_required' ) {
 				part = 'options';
+			} else if ( error.code === 'default_invalid' ) {
+				part = 'default';
+			} else if ( error.code === 'prefill_reserved' ) {
+				part = 'prefill';
 			} else if ( error.code.startsWith( 'condition_' ) ) {
 				part = 'condition';
 			}

@@ -9,7 +9,14 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import ConditionsEditor, { sourcesFor } from './conditions-editor';
 import { WIDTHS } from './layout';
-import { AUTOCOMPLETE_OPTIONS, hasOptions, hasValue, typeLabel } from './types';
+import {
+	AUTOCOMPLETE_OPTIONS,
+	RESERVED_PARAMS,
+	canPrefill,
+	hasOptions,
+	hasValue,
+	typeLabel,
+} from './types';
 
 const controlProps = {
 	__nextHasNoMarginBottom: true,
@@ -66,6 +73,146 @@ function WidthChoice( { id, value, onChange } ) {
 	);
 }
 
+// The default of a choice field follows its option: renamed with it, emptied when the
+// option is removed or lines are added or removed around it. While a line is being retyped it stays, so it can follow the new text.
+function followDefault( field, options ) {
+	const value = field.default || '';
+	if ( ! value || options.includes( value ) ) {
+		return value;
+	}
+	const index = field.options.indexOf( value );
+	// Only a renamed line keeps its place; with lines added or removed it is gone.
+	if ( index < 0 || options.length !== field.options.length ) {
+		return '';
+	}
+	return options[ index ].trim() === '' ? value : options[ index ];
+}
+
+// Value a field starts with, and whether the address of the page may set it.
+function PrefillSettings( { field, error, errorHelp, onChange } ) {
+	const id = `formwerk-field-${ field.id }-default`;
+	const set = ( key ) => ( value ) =>
+		onChange( { ...field, [ key ]: value } );
+	const invalid = error?.code === 'default_invalid';
+	const isHidden = field.type === 'hidden';
+	let help = __(
+		'Optional. The field starts with this answer; visitors can change it.',
+		'formwerk'
+	);
+	if ( invalid ) {
+		help = errorHelp( error.message );
+	} else if ( isHidden ) {
+		help = __(
+			'Sent with every submission, unless the shortcode, the block or the page address gives another value.',
+			'formwerk'
+		);
+	}
+	const common = {
+		...controlProps,
+		id,
+		label: isHidden
+			? __( 'Value', 'formwerk' )
+			: __( 'Default value', 'formwerk' ),
+		value: field.default || '',
+		onChange: set( 'default' ),
+		className: invalid ? 'formwerk-has-error' : undefined,
+		'aria-invalid': invalid ? 'true' : undefined,
+		help,
+	};
+
+	let control;
+	if ( hasOptions( field.type ) ) {
+		control = (
+			<SelectControl
+				{ ...common }
+				options={ [
+					{ value: '', label: __( 'None', 'formwerk' ) },
+					...field.options
+						.filter( ( option ) => option.trim() )
+						.map( ( option ) => ( {
+							value: option,
+							label: option,
+						} ) ),
+				] }
+			/>
+		);
+	} else if ( field.type === 'textarea' ) {
+		control = <TextareaControl { ...common } rows={ 3 } />;
+	} else {
+		control = (
+			<TextControl
+				{ ...common }
+				type={
+					[ 'date', 'time', 'email', 'url' ].includes( field.type )
+						? field.type
+						: 'text'
+				}
+				inputMode={ field.type === 'number' ? 'decimal' : undefined }
+			/>
+		);
+	}
+
+	const name = field.name;
+	const reserved = RESERVED_PARAMS.includes( name );
+	const prefillError = error?.code === 'prefill_reserved';
+	let prefillHelp = __(
+		'Links can fill in this field. The name to use in the address appears here once the form is saved.',
+		'formwerk'
+	);
+	if ( prefillError ) {
+		prefillHelp = errorHelp( error.message );
+	} else if ( reserved ) {
+		prefillHelp = sprintf(
+			/* translators: %s: field name, like "name". */
+			__(
+				'Not possible for this field: WordPress itself reads “%s” from page addresses. The shortcode and the block can still fill it in.',
+				'formwerk'
+			),
+			name
+		);
+	} else if ( name ) {
+		prefillHelp = sprintf(
+			/* translators: %s: example address part, like ?course=Basics */
+			__(
+				'Links can fill in this field, for example a link to the page with %s at the end. Needs JavaScript in the browser.',
+				'formwerk'
+			),
+			`?${ name }=…`
+		);
+	}
+	return (
+		<>
+			{ ! isHidden && (
+				<h3 className="formwerk-field-settings__section">
+					{ __( 'Fill in advance', 'formwerk' ) }
+				</h3>
+			) }
+			{ control }
+			<ToggleControl
+				__nextHasNoMarginBottom
+				label={ __(
+					'Take the value from the page address',
+					'formwerk'
+				) }
+				checked={ Boolean( field.prefill ) }
+				onChange={ set( 'prefill' ) }
+				id={ `formwerk-field-${ field.id }-prefill` }
+				className={ prefillError ? 'formwerk-has-error' : undefined }
+				help={ prefillHelp }
+			/>
+			{ name && (
+				<p className="formwerk-hint">
+					{ __(
+						'On a page, the shortcode can set the value too:',
+						'formwerk'
+					) }{ ' ' }
+					<code>{ `[formwerk id="…" ${ name }="…"]` }</code>
+				</p>
+			) }
+		</>
+	);
+}
+
 export default function FieldSettings( {
 	field,
 	error,
@@ -87,9 +234,17 @@ export default function FieldSettings( {
 	const set = ( key ) => ( value ) =>
 		onChange( { ...field, [ key ]: value } );
 	const isChoice = hasOptions( field.type );
-	const isText = [ 'text', 'email', 'tel', 'number', 'textarea' ].includes(
-		field.type
-	);
+	const isHidden = field.type === 'hidden';
+	const isText = [
+		'text',
+		'email',
+		'tel',
+		'url',
+		'number',
+		'textarea',
+	].includes( field.type );
+	// A hidden field has a value but nothing to see, so nothing visitors could fill in.
+	const isVisibleInput = hasValue( field.type ) && ! isHidden;
 	const labelError = error?.code === 'label_required';
 	const optionsError = error?.code === 'options_required';
 	const conditionError = error?.code?.startsWith( 'condition_' )
@@ -124,6 +279,11 @@ export default function FieldSettings( {
 	if ( field.type === 'consent' ) {
 		labelHelp = __(
 			'The sentence visitors agree to, shown next to the checkbox.',
+			'formwerk'
+		);
+	} else if ( isHidden ) {
+		labelHelp = __(
+			'Visitors do not see this field. The label names the value in emails, submissions and the CSV export.',
 			'formwerk'
 		);
 	} else if ( field.type === 'heading' ) {
@@ -171,9 +331,14 @@ export default function FieldSettings( {
 					id={ `formwerk-field-${ field.id }-options` }
 					label={ __( 'Options', 'formwerk' ) }
 					value={ field.options.join( '\n' ) }
-					onChange={ ( value ) =>
-						onChange( { ...field, options: value.split( '\n' ) } )
-					}
+					onChange={ ( value ) => {
+						const options = value.split( '\n' );
+						onChange( {
+							...field,
+							options,
+							default: followDefault( field, options ),
+						} );
+					} }
 					className={
 						optionsError ? 'formwerk-has-error' : undefined
 					}
@@ -186,7 +351,15 @@ export default function FieldSettings( {
 					rows={ 5 }
 				/>
 			) }
-			{ hasValue( field.type ) && (
+			{ isHidden && (
+				<PrefillSettings
+					field={ field }
+					error={ error }
+					errorHelp={ errorHelp }
+					onChange={ onChange }
+				/>
+			) }
+			{ isVisibleInput && (
 				<ToggleControl
 					__nextHasNoMarginBottom
 					label={ __( 'Required', 'formwerk' ) }
@@ -195,7 +368,7 @@ export default function FieldSettings( {
 					help={ requiredHelp }
 				/>
 			) }
-			{ hasValue( field.type ) && (
+			{ isVisibleInput && (
 				<TextControl
 					{ ...controlProps }
 					label={ __( 'Help text', 'formwerk' ) }
@@ -219,7 +392,7 @@ export default function FieldSettings( {
 					) }
 				/>
 			) }
-			{ steps && steps.length > 1 && (
+			{ steps && steps.length > 1 && ! isHidden && (
 				<SelectControl
 					{ ...controlProps }
 					label={ __( 'Step', 'formwerk' ) }
@@ -267,22 +440,27 @@ export default function FieldSettings( {
 					) }
 				/>
 			) }
-			<WidthChoice
-				id={ `formwerk-field-${ field.id }-width` }
-				value={ field.width || 'full' }
-				onChange={ ( width ) => {
-					onChange( { ...field, width } );
-					speak(
-						sprintf(
-							/* translators: 1: field label, 2: width, e.g. "50 %". */
-							__( '“%1$s” now has a width of %2$s.', 'formwerk' ),
-							field.label,
-							WIDTH_LABELS()[ width ]
-						)
-					);
-				} }
-			/>
-			{ [ 'text', 'email', 'tel' ].includes( field.type ) && (
+			{ ! isHidden && (
+				<WidthChoice
+					id={ `formwerk-field-${ field.id }-width` }
+					value={ field.width || 'full' }
+					onChange={ ( width ) => {
+						onChange( { ...field, width } );
+						speak(
+							sprintf(
+								/* translators: 1: field label, 2: width, e.g. "50 %". */
+								__(
+									'“%1$s” now has a width of %2$s.',
+									'formwerk'
+								),
+								field.label,
+								WIDTH_LABELS()[ width ]
+							)
+						);
+					} }
+				/>
+			) }
+			{ [ 'text', 'email', 'tel', 'url' ].includes( field.type ) && (
 				<SelectControl
 					{ ...controlProps }
 					label={ __( 'Browser suggestion', 'formwerk' ) }
@@ -295,17 +473,29 @@ export default function FieldSettings( {
 					) }
 				/>
 			) }
-			<h3 className="formwerk-field-settings__section">
-				{ __( 'Condition', 'formwerk' ) }
-			</h3>
-			<ConditionsEditor
-				id={ `formwerk-field-${ field.id }-condition` }
-				condition={ field.conditions }
-				sources={ sourcesFor( fields, field ) }
-				fields={ fields }
-				error={ conditionError }
-				onChange={ set( 'conditions' ) }
-			/>
+			{ canPrefill( field.type ) && ! isHidden && (
+				<PrefillSettings
+					field={ field }
+					error={ error }
+					errorHelp={ errorHelp }
+					onChange={ onChange }
+				/>
+			) }
+			{ ! isHidden && (
+				<>
+					<h3 className="formwerk-field-settings__section">
+						{ __( 'Condition', 'formwerk' ) }
+					</h3>
+					<ConditionsEditor
+						id={ `formwerk-field-${ field.id }-condition` }
+						condition={ field.conditions }
+						sources={ sourcesFor( fields, field ) }
+						fields={ fields }
+						error={ conditionError }
+						onChange={ set( 'conditions' ) }
+					/>
+				</>
+			) }
 			{ hasValue( field.type ) && field.name && (
 				<p className="formwerk-hint">
 					{ __(

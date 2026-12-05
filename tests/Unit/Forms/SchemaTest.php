@@ -489,4 +489,197 @@ final class SchemaTest extends TestCase {
 		$this->assertSame( array( 'half', 'half', 'half' ), array_column( $fields, 'width' ) );
 		$this->assertArrayNotHasKey( 'beside', $fields[1] );
 	}
+
+	public function test_hidden_fields_are_simple_and_always_in_the_first_step(): void {
+		$steps  = Schema::steps(
+			array(
+				array( 'id' => 'one' ),
+				array( 'id' => 'two' ),
+			)
+		);
+		$fields = Schema::normalize(
+			array(
+				array(
+					'type'  => 'text',
+					'label' => 'Name',
+					'step'  => 'one',
+				),
+				array(
+					'type'         => 'hidden',
+					'label'        => 'Quelle',
+					'step'         => 'two',
+					'required'     => true,
+					'width'        => 'half',
+					'placeholder'  => 'x',
+					'help'         => 'y',
+					'autocomplete' => 'name',
+					'conditions'   => array(
+						'rules' => array(
+							array(
+								'field' => 'f1',
+								'op'    => 'filled',
+							),
+						),
+					),
+					'default'      => 'website',
+				),
+			),
+			$steps
+		)['fields'];
+
+		$hidden = $fields[1];
+		$this->assertSame( 'quelle', $hidden['name'] );
+		$this->assertSame( 'one', $hidden['step'] );
+		$this->assertFalse( $hidden['required'] );
+		$this->assertSame( 'full', $hidden['width'] );
+		$this->assertSame( '', $hidden['placeholder'] );
+		$this->assertSame( '', $hidden['help'] );
+		$this->assertSame( '', $hidden['autocomplete'] );
+		$this->assertSame( array(), $hidden['conditions']['rules'] );
+		$this->assertSame( 'website', $hidden['default'] );
+	}
+
+	public function test_url_and_time_are_known_types(): void {
+		$result = Schema::normalize(
+			array(
+				array(
+					'type'  => 'url',
+					'label' => 'Website',
+				),
+				array(
+					'type'  => 'time',
+					'label' => 'Uhrzeit',
+				),
+			)
+		);
+
+		$this->assertSame( array(), $result['errors'] );
+		$this->assertSame( array( 'website', 'uhrzeit' ), Schema::names( $result['fields'] ) );
+	}
+
+	public function test_only_some_types_can_be_prefilled(): void {
+		foreach ( array( 'text', 'email', 'tel', 'url', 'number', 'date', 'time', 'textarea', 'select', 'radio', 'hidden' ) as $type ) {
+			$this->assertTrue( Schema::can_prefill( $type ), $type );
+		}
+		foreach ( array( 'consent', 'checkboxes', 'heading', 'unknown' ) as $type ) {
+			$this->assertFalse( Schema::can_prefill( $type ), $type );
+		}
+	}
+
+	public function test_default_value_and_prefill_switch(): void {
+		$fields = Schema::normalize(
+			array(
+				array(
+					'type'    => 'text',
+					'label'   => 'Kurs',
+					'default' => "  Grund\tkurs ",
+					'prefill' => true,
+				),
+				array(
+					'type'    => 'consent',
+					'label'   => 'Einverstanden',
+					'default' => '1',
+					'prefill' => true,
+				),
+				array(
+					'type'    => 'textarea',
+					'label'   => 'Nachricht',
+					'default' => "Zeile 1\r\nZeile 2",
+				),
+			)
+		)['fields'];
+
+		$this->assertSame( 'Grund kurs', $fields[0]['default'] );
+		$this->assertTrue( $fields[0]['prefill'] );
+		$this->assertSame( '', $fields[1]['default'] );
+		$this->assertFalse( $fields[1]['prefill'] );
+		$this->assertSame( "Zeile 1\nZeile 2", $fields[2]['default'] );
+		$this->assertFalse( $fields[2]['prefill'] );
+	}
+
+	/**
+	 * @return array<string, array{0: array<string, mixed>}>
+	 */
+	public static function invalid_defaults(): array {
+		return array(
+			'option not offered' => array(
+				array(
+					'type'    => 'select',
+					'options' => array( 'A', 'B' ),
+					'default' => 'C',
+				),
+			),
+			'not an email'       => array(
+				array(
+					'type'    => 'email',
+					'default' => 'anna@',
+				),
+			),
+			'not a time'         => array(
+				array(
+					'type'    => 'time',
+					'default' => 'mittags',
+				),
+			),
+		);
+	}
+
+	/**
+	 * @param array<string, mixed> $field Raw field.
+	 */
+	#[DataProvider( 'invalid_defaults' )]
+	public function test_an_invalid_default_value_is_reported( array $field ): void {
+		$result = Schema::normalize( array( $field + array( 'label' => 'Feld' ) ) );
+
+		$this->assertSame( 'default_invalid', $result['errors'][0]['code'] ?? null );
+	}
+
+	public function test_a_valid_option_is_a_valid_default(): void {
+		$result = Schema::normalize(
+			array(
+				array(
+					'type'    => 'radio',
+					'label'   => 'Kurs',
+					'options' => array( 'A', 'B' ),
+					'default' => 'B',
+				),
+			)
+		);
+
+		$this->assertSame( array(), $result['errors'] );
+		$this->assertSame( 'B', $result['fields'][0]['default'] );
+	}
+
+	public function test_names_wordpress_reads_from_the_address_cannot_be_filled_from_it(): void {
+		$result = Schema::normalize(
+			array(
+				array(
+					'id'      => 'who',
+					'type'    => 'text',
+					'label'   => 'Name',
+					'prefill' => true,
+				),
+				array(
+					'id'      => 'course',
+					'type'    => 'text',
+					'label'   => 'Kurs',
+					'prefill' => true,
+				),
+				array(
+					'type'  => 'text',
+					'label' => 'Page',
+				),
+			)
+		);
+
+		$this->assertSame(
+			array(
+				array(
+					'field' => 'who',
+					'code'  => 'prefill_reserved',
+				),
+			),
+			$result['errors']
+		);
+	}
 }

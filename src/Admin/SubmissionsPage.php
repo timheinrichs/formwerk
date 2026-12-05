@@ -507,6 +507,11 @@ final class SubmissionsPage {
 				$cell = sprintf( '<a href="%s">%s</a>', esc_url( 'mailto:' . $value ), esc_html( $value ) );
 			} elseif ( 'date' === $field['type'] && is_string( $value ) && 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) ) {
 				$cell = esc_html( (string) wp_date( (string) get_option( 'date_format' ), (int) strtotime( $value . ' 12:00 UTC' ) ) );
+			} elseif ( 'url' === $field['type'] && is_string( $value ) && 1 === preg_match( '#^https?://#i', $value ) ) {
+				// Visitors wrote this address: it opens in a new tab and passes on nothing.
+				$cell = sprintf( '<a href="%s" target="_blank" rel="noopener noreferrer nofollow">%s</a>', esc_url( $value, array( 'http', 'https' ) ), esc_html( $value ) );
+			} elseif ( 'time' === $field['type'] && is_string( $value ) && 1 === preg_match( '/^\d{2}:\d{2}$/', $value ) ) {
+				$cell = esc_html( (string) mysql2date( (string) get_option( 'time_format' ), '2000-01-01 ' . $value . ':00' ) );
 			} else {
 				$cell = nl2br( esc_html( $text ) );
 			}

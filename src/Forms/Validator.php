@@ -60,6 +60,19 @@ final class Validator {
 	}
 
 	/**
+	 * Cleans one value and names the first problem found, exactly like in a submission. Used for
+	 * default values and prefilled values too.
+	 *
+	 * @param array<string, mixed> $field Field definition.
+	 * @param mixed                $raw   Value.
+	 *
+	 * @return array{0: mixed, 1: string} Clean value and error code ('' when valid).
+	 */
+	public static function clean( array $field, $raw ): array {
+		return self::check( $field, $raw );
+	}
+
+	/**
 	 * Cleans one value and names the first problem found.
 	 *
 	 * @param array<string, mixed> $field Field definition.
@@ -119,6 +132,19 @@ final class Validator {
 				}
 				break;
 
+			case 'url':
+				list( $value, $error ) = self::url( $value );
+				break;
+
+			case 'time':
+				// Browsers may send seconds; a time of day to the minute is enough.
+				if ( 1 === preg_match( '/^([01][0-9]|2[0-3]):([0-5][0-9])(:[0-5][0-9](\.[0-9]+)?)?$/', $value, $part ) ) {
+					$value = $part[1] . ':' . $part[2];
+				} else {
+					$error = 'time_invalid';
+				}
+				break;
+
 			case 'number':
 				$value = str_replace( ',', '.', $value );
 				if ( 1 !== preg_match( '/^-?[0-9]+(\.[0-9]+)?$/', $value ) ) {
@@ -136,6 +162,29 @@ final class Validator {
 		}//end switch
 
 		return array( $value, $error );
+	}
+
+	/**
+	 * Cleans a web address: "www.example.com" and "example.com:8080" get https:// in front,
+	 * addresses with umlauts (www.müller-bau.de) are fine. Only http and https are accepted.
+	 *
+	 * @param string $value Single-line value, not empty.
+	 *
+	 * @return array{0: string, 1: string} Clean value and error code ('' when valid).
+	 */
+	private static function url( string $value ): array {
+		// A scheme is a word and a colon not followed by a digit; "localhost:3000" is a port.
+		$full = 1 === preg_match( '#^[a-z][a-z0-9+.-]*:(?![0-9])#i', $value ) ? $value : 'https://' . $value;
+		// filter_var() only knows ASCII; letters beyond it are checked as if they were plain ones.
+		$ascii = (string) preg_replace( '/[^\x00-\x7F]/u', 'a', $full );
+		if ( 1 !== preg_match( '#^https?://#i', $full ) || false === filter_var( $ascii, FILTER_VALIDATE_URL ) ) {
+			return array( $value, 'url_invalid' );
+		}
+		if ( mb_strlen( $full ) > self::MAX_TEXT ) {
+			return array( mb_substr( $full, 0, self::MAX_TEXT ), 'too_long' );
+		}
+
+		return array( $full, '' );
 	}
 
 	/**

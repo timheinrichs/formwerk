@@ -216,7 +216,8 @@ final class Handler {
 			return $this->result( self::BLOCKED, 429, __( 'That was very quick. Please wait a few seconds and send the form again.', 'formwerk' ), array(), $values );
 		}
 
-		$spam = SpamGuard::inspect( $request['formwerk_hp'] ?? '', $values, (int) $form['settings']['max_links'] );
+		// A web address field is meant for a link; only links elsewhere count against the limit.
+		$spam = SpamGuard::inspect( $request['formwerk_hp'] ?? '', self::without_urls( $form['fields'], $values ), (int) $form['settings']['max_links'] );
 		if ( SpamGuard::LINKS === $spam ) {
 			return $this->result( self::BLOCKED, 400, __( 'The form was not sent, because it contains too many links. Please remove some and send it again.', 'formwerk' ), array(), $values );
 		}
@@ -380,6 +381,9 @@ final class Handler {
 	 */
 	private function confirm( array $shown, array $snapshot, array $values, string $page ): array {
 		$address = empty( $shown['confirm']['enabled'] ) ? '' : Notifier::confirm_address( $shown, $values );
+		// Web address fields are left out of the confirmation, so it cannot carry a link to a
+		// stranger's inbox; the rest of the confirmation is still sent.
+		$values = self::without_urls( $snapshot, $values, true );
 		if ( '' !== $address ) {
 			$texts = array();
 			foreach ( $snapshot as $field ) {
@@ -402,6 +406,30 @@ final class Handler {
 		}
 
 		return $this->notifier->confirm( $shown, self::relabel( $snapshot, $shown ), self::reword( $values, $shown ), $page );
+	}
+
+	/**
+	 * Values without the answers of web address fields: removed, or emptied with $keep.
+	 *
+	 * @param array<int, array<string, mixed>> $fields Fields the values belong to.
+	 * @param array<string, mixed>             $values Values by field name.
+	 * @param bool                             $keep   Keep the keys with an empty value.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function without_urls( array $fields, array $values, bool $keep = false ): array {
+		foreach ( $fields as $field ) {
+			$name = (string) ( $field['name'] ?? '' );
+			if ( 'url' === ( $field['type'] ?? '' ) && array_key_exists( $name, $values ) ) {
+				if ( $keep ) {
+					$values[ $name ] = '';
+				} else {
+					unset( $values[ $name ] );
+				}
+			}
+		}
+
+		return $values;
 	}
 
 	/**

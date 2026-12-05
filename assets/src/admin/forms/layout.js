@@ -18,7 +18,8 @@ export function columnsOf( width ) {
 
 /**
  * Puts the fields in step order, keeping the order within each step, as the server
- * does. Fields without a known step go to the first one.
+ * does. Fields without a known step go to the first one, and so do hidden fields: like on
+ * the server, they always belong to the first step, so their value is always sent.
  *
  * @param {Array} fields Fields.
  * @param {Array} steps  Steps of the form; empty for a simple form.
@@ -31,7 +32,9 @@ export function orderBySteps( fields, steps ) {
 	const order = new Map( steps.map( ( step, index ) => [ step.id, index ] ) );
 	return fields
 		.map( ( field, index ) => [
-			order.has( field.step ) ? field : { ...field, step: steps[ 0 ].id },
+			order.has( field.step ) && field.type !== 'hidden'
+				? field
+				: { ...field, step: steps[ 0 ].id },
 			index,
 		] )
 		.sort(

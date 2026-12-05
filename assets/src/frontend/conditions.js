@@ -119,6 +119,10 @@ export function setupConditions( form, { clear, changed } ) {
 		// pass in the order of the page sees every answer already decided.
 		form.querySelectorAll( '.formwerk-step, .formwerk-field' ).forEach(
 			( element ) => {
+				// Hidden fields never depend on answers and always stay invisible.
+				if ( element.classList.contains( 'formwerk-field--hidden' ) ) {
+					return;
+				}
 				const isStep = element.classList.contains( 'formwerk-step' );
 				const condition = rules.get( element );
 				const inHiddenStep =

@@ -21,6 +21,7 @@ export const MAX_RULES = 20;
 // The same checks as Conditions::order() on the server.
 const NUMBER = /^-?[0-9]+([.,][0-9]+)?$/;
 const DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 export const hasConditions = ( item ) =>
 	Boolean( item?.conditions?.rules?.length );
@@ -55,10 +56,16 @@ function opLabel( op, type ) {
 				? __( 'has nothing chosen', 'formwerk' )
 				: __( 'is empty', 'formwerk' );
 		case 'greater':
+			if ( type === 'time' ) {
+				return __( 'is later than', 'formwerk' );
+			}
 			return type === 'date'
 				? __( 'is after', 'formwerk' )
 				: __( 'is greater than', 'formwerk' );
 		case 'less':
+			if ( type === 'time' ) {
+				return __( 'is earlier than', 'formwerk' );
+			}
 			return type === 'date'
 				? __( 'is before', 'formwerk' )
 				: __( 'is less than', 'formwerk' );
@@ -152,6 +159,8 @@ function ruleProblem( rule, sources, fields ) {
 		message = __( 'Enter a number, like 18 or 2.5.', 'formwerk' );
 	} else if ( source.type === 'date' && ! DATE.test( value ) ) {
 		message = __( 'Choose a date.', 'formwerk' );
+	} else if ( source.type === 'time' && ! TIME.test( value ) ) {
+		message = __( 'Choose a time, like 14:30.', 'formwerk' );
 	}
 	return message ? { part: 'value', message } : null;
 }
@@ -299,7 +308,7 @@ function Rule( {
 				{ ...controlProps }
 				{ ...invalid( 'value' ) }
 				label={ __( 'Value', 'formwerk' ) }
-				type={ type === 'date' ? 'date' : 'text' }
+				type={ [ 'date', 'time' ].includes( type ) ? type : 'text' }
 				inputMode={ type === 'number' ? 'decimal' : undefined }
 				value={ rule.value }
 				onChange={ ( value ) => onChange( { ...rule, value } ) }

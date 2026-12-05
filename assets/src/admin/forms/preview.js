@@ -34,6 +34,22 @@ function Field( { field, value, onChange } ) {
 		);
 	}
 
+	if ( field.type === 'hidden' ) {
+		// Invisible on the website; here a quiet line, so it is clear what is sent along.
+		return (
+			<p
+				className={ `${ classes } formwerk-hint formwerk-preview__hidden` }
+			>
+				{ sprintf(
+					/* translators: 1: label of a hidden field, 2: its value. */
+					__( 'Hidden field “%1$s”: %2$s', 'formwerk' ),
+					field.label,
+					value || __( '(empty)', 'formwerk' )
+				) }
+			</p>
+		);
+	}
+
 	if ( field.type === 'consent' ) {
 		return (
 			<div className={ classes }>
@@ -134,7 +150,9 @@ function Field( { field, value, onChange } ) {
 			<input
 				id={ id }
 				type={
-					[ 'email', 'tel', 'date' ].includes( field.type )
+					[ 'email', 'tel', 'url', 'date', 'time' ].includes(
+						field.type
+					)
 						? field.type
 						: 'text'
 				}
@@ -168,10 +186,17 @@ export default function Preview( {
 } ) {
 	// The step shown, by ID: steps before it may come and go with the answers.
 	const [ current, setCurrent ] = useState( null );
-	const [ answers, setAnswers ] = useState( {} );
+	const [ typed, setAnswers ] = useState( {} );
 	if ( fields.length === 0 ) {
 		return null;
 	}
+	// Fields start with their default value, as on the website.
+	const answers = { ...typed };
+	fields.forEach( ( field ) => {
+		if ( answers[ field.id ] === undefined && field.default ) {
+			answers[ field.id ] = field.default;
+		}
+	} );
 	const inSteps = Array.isArray( steps ) && steps.length > 1;
 	// Steps and fields that conditions hide are left out, as on the website.
 	const visible = visibility( fields, inSteps ? steps : null, answers );

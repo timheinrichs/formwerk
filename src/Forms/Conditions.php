@@ -89,6 +89,7 @@ final class Conditions {
 		switch ( $type ) {
 			case 'number':
 			case 'date':
+			case 'time':
 				return array( 'is', 'is_not', 'greater', 'less', 'filled', 'empty' );
 			case 'select':
 			case 'radio':
@@ -286,7 +287,7 @@ final class Conditions {
 	}
 
 	/**
-	 * Orders two numbers or two dates (YYYY-MM-DD); null when they cannot be compared.
+	 * Orders two numbers, two dates (YYYY-MM-DD) or two times (HH:MM); null when they cannot be compared.
 	 *
 	 * @param string $type   Field type.
 	 * @param string $answer Answer.
@@ -296,6 +297,10 @@ final class Conditions {
 		if ( 'date' === $type ) {
 			$date = '/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/';
 			return 1 === preg_match( $date, $answer ) && 1 === preg_match( $date, $target ) ? strcmp( $answer, $target ) <=> 0 : null;
+		}
+		if ( 'time' === $type ) {
+			$time = '/^([01][0-9]|2[0-3]):[0-5][0-9]$/';
+			return 1 === preg_match( $time, $answer ) && 1 === preg_match( $time, $target ) ? strcmp( $answer, $target ) <=> 0 : null;
 		}
 		$number = '/^-?[0-9]+(\.[0-9]+)?$/';
 		$answer = str_replace( ',', '.', $answer );
@@ -329,10 +334,10 @@ final class Conditions {
 				if ( Schema::has_options( (string) $source['type'] ) && ! in_array( $rule['value'], $source['options'], true ) ) {
 					return 'condition_option';
 				}
-				// Numbers and dates compare by value; a value that is neither could never match.
+				// Numbers, dates and times compare by value; a value of another kind could never match.
 				$type = (string) $source['type'];
-				if ( in_array( $type, array( 'number', 'date' ), true ) && null === self::order( $type, $rule['value'], $rule['value'] ) ) {
-					return 'date' === $type ? 'condition_date' : 'condition_number';
+				if ( in_array( $type, array( 'number', 'date', 'time' ), true ) && null === self::order( $type, $rule['value'], $rule['value'] ) ) {
+					return 'condition_' . $type;
 				}
 			}
 		}//end foreach

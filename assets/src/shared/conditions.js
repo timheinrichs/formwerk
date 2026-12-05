@@ -6,6 +6,7 @@
  */
 
 const DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const NUMBER = /^-?[0-9]+(\.[0-9]+)?$/;
 
 export const OPS_WITH_VALUE = [ 'is', 'is_not', 'contains', 'greater', 'less' ];
@@ -20,6 +21,7 @@ export function opsFor( type ) {
 	switch ( type ) {
 		case 'number':
 		case 'date':
+		case 'time':
 			return [ 'is', 'is_not', 'greater', 'less', 'filled', 'empty' ];
 		case 'select':
 		case 'radio':
@@ -33,6 +35,30 @@ export function opsFor( type ) {
 		default:
 			return [ 'is', 'is_not', 'contains', 'filled', 'empty' ];
 	}
+}
+
+// Same patterns as Validator::url() and the time check on the server.
+const SCHEME = /^[a-z][a-z0-9+.-]*:(?![0-9])/i;
+const TIME_WITH_SECONDS =
+	/^([01][0-9]|2[0-3]):([0-5][0-9])(:[0-5][0-9](\.[0-9]+)?)?$/;
+
+/**
+ * An answer the way the server stores it, for the types the server changes: a web address
+ * gets https:// in front, a time loses its seconds. Conditions compare these, like PHP does.
+ *
+ * @param {string} type  Field type.
+ * @param {string} value Trimmed answer.
+ * @return {string} Clean answer.
+ */
+export function cleanAnswer( type, value ) {
+	if ( type === 'url' && value !== '' && ! SCHEME.test( value ) ) {
+		return `https://${ value }`;
+	}
+	if ( type === 'time' ) {
+		const part = TIME_WITH_SECONDS.exec( value );
+		return part ? `${ part[ 1 ] }:${ part[ 2 ] }` : value;
+	}
+	return value;
 }
 
 function asciiTrim( text ) {
@@ -51,8 +77,9 @@ function isEmpty( answer ) {
 
 // -1, 0 or 1; null when the two cannot be compared.
 function order( type, answer, target ) {
-	if ( type === 'date' ) {
-		if ( ! DATE.test( answer ) || ! DATE.test( target ) ) {
+	if ( type === 'date' || type === 'time' ) {
+		const pattern = type === 'date' ? DATE : TIME;
+		if ( ! pattern.test( answer ) || ! pattern.test( target ) ) {
 			return null;
 		}
 		if ( answer === target ) {
@@ -96,7 +123,7 @@ export function matches( op, type, answer, target = '' ) {
 		);
 	}
 	// Only ASCII white space, as PHP's trim() on the server.
-	const value = asciiTrim( answer );
+	const value = cleanAnswer( type, asciiTrim( answer ) );
 	const wanted = asciiTrim( target );
 	switch ( op ) {
 		case 'is':

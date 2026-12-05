@@ -19,7 +19,7 @@ namespace Formwerk\Forms;
  */
 final class Schema {
 
-	public const TYPES = array( 'text', 'email', 'tel', 'number', 'date', 'textarea', 'select', 'radio', 'checkboxes', 'consent', 'heading' );
+	public const TYPES = array( 'text', 'email', 'tel', 'url', 'number', 'date', 'time', 'textarea', 'select', 'radio', 'checkboxes', 'consent', 'hidden', 'heading' );
 
 	/**
 	 * Widths a field can have: 100 %, 50 %, 33 % and 25 % of the form. Fields follow each other
@@ -31,7 +31,20 @@ final class Schema {
 	public const MAX_STEPS  = 20;
 
 	private const CHOICE_TYPES = array( 'select', 'radio', 'checkboxes' );
-	private const NAME_LENGTH  = 40;
+
+	/**
+	 * Types whose value can be given in advance: by a default value, the shortcode, the block or
+	 * the address of the page. A consent must be given by the visitor; checkboxes have options
+	 * that may contain commas.
+	 */
+	private const PREFILL_TYPES = array( 'text', 'email', 'tel', 'url', 'number', 'date', 'time', 'textarea', 'select', 'radio', 'hidden' );
+	private const NAME_LENGTH   = 40;
+
+	/**
+	 * Address parameters WordPress reads itself (WP::$public_query_vars, as far as a field name
+	 * can look like one). ?name=Tim on a page would make WordPress look for a post called "tim".
+	 */
+	public const RESERVED_PARAMS = array( 'm', 'p', 'posts', 'w', 'cat', 'withcomments', 'withoutcomments', 's', 'search', 'exact', 'sentence', 'calendar', 'page', 'paged', 'more', 'tb', 'pb', 'author', 'order', 'orderby', 'year', 'monthnum', 'day', 'hour', 'minute', 'second', 'name', 'category_name', 'tag', 'feed', 'author_name', 'pagename', 'page_id', 'error', 'attachment', 'attachment_id', 'subpost', 'subpost_id', 'preview', 'robots', 'favicon', 'taxonomy', 'term', 'cpage', 'post_type', 'embed', 'sitemap', 'p_id', 'title', 'formwerk_result' );
 
 	private const TRANSLITERATION = array(
 		'ä' => 'ae',
@@ -68,6 +81,15 @@ final class Schema {
 	 */
 	public static function has_options( string $type ): bool {
 		return in_array( $type, self::CHOICE_TYPES, true );
+	}
+
+	/**
+	 * Whether fields of this type can be filled in advance.
+	 *
+	 * @param string $type Field type.
+	 */
+	public static function can_prefill( string $type ): bool {
+		return in_array( $type, self::PREFILL_TYPES, true );
 	}
 
 	/**
@@ -162,7 +184,20 @@ final class Schema {
 				'step'         => is_string( $item['step'] ?? null ) && isset( $step_order[ $item['step'] ] ) ? $item['step'] : $first_step,
 				'autocomplete' => (string) preg_replace( '/[^a-z0-9 -]/', '', strtolower( self::text( $item['autocomplete'] ?? '', 60 ) ) ),
 				'conditions'   => Conditions::clean( $item['conditions'] ?? null ),
+				'default'      => '',
+				'prefill'      => self::can_prefill( $type ) && ! empty( $item['prefill'] ),
 			);
+
+			if ( 'hidden' === $type ) {
+				// Nobody sees it, so it cannot be required, explained or depend on answers. It sits in
+				// the first step, which never has a condition, so its value is always sent.
+				$field['required']     = false;
+				$field['placeholder']  = '';
+				$field['help']         = '';
+				$field['autocomplete'] = '';
+				$field['conditions']   = Conditions::none();
+				$field['step']         = $first_step;
+			}
 
 			if ( '' === $field['label'] && ( 'heading' !== $type || '' === $field['content'] ) ) {
 				$errors[] = array(
@@ -183,7 +218,19 @@ final class Schema {
 
 			// Forms from 0.3 to 0.5 stored "half" for both fields of a row; it stays half.
 			$width          = $item['width'] ?? '';
-			$field['width'] = is_string( $width ) && in_array( $width, self::WIDTHS, true ) ? $width : 'full';
+			$field['width'] = 'hidden' !== $type && is_string( $width ) && in_array( $width, self::WIDTHS, true ) ? $width : 'full';
+
+			if ( self::can_prefill( $type ) ) {
+				// The default value is checked like an answer, so the form never starts with one it would reject.
+				list( $default, $problem ) = Validator::clean( $field, $item['default'] ?? '' );
+				$field['default']          = is_string( $default ) ? $default : '';
+				if ( '' !== $problem && '' !== $field['default'] ) {
+					$errors[] = array(
+						'field' => $id,
+						'code'  => 'default_invalid',
+					);
+				}
+			}
 
 			$fields[] = $field;
 			$wanted[] = self::has_value( $type ) ? self::slug( self::text( $item['name'] ?? '' ) ) : '';
@@ -220,6 +267,15 @@ final class Schema {
 			}
 			$names[ $name ]           = true;
 			$fields[ $index ]['name'] = $name;
+		}
+
+		foreach ( $fields as $field ) {
+			if ( $field['prefill'] && in_array( $field['name'], self::RESERVED_PARAMS, true ) ) {
+				$errors[] = array(
+					'field' => $field['id'],
+					'code'  => 'prefill_reserved',
+				);
+			}
 		}
 
 		return array(
