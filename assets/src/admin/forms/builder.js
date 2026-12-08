@@ -55,6 +55,7 @@ const PATH_ORDER = [
 	'steps',
 	'fields',
 	'mail.to',
+	'mail.routes',
 	'mail.subject',
 	'mail.body',
 	'confirm.to_field',
@@ -68,6 +69,9 @@ const sortErrors = ( list, fields ) =>
 			PATH_ORDER.indexOf( a.path ) - PATH_ORDER.indexOf( b.path );
 		if ( byPath !== 0 ) {
 			return byPath;
+		}
+		if ( a.path === 'mail.routes' ) {
+			return ( a.route ?? 0 ) - ( b.route ?? 0 );
 		}
 		const index = ( error ) =>
 			fields.findIndex( ( field ) => field.id === error.field );
@@ -228,6 +232,9 @@ export default function Builder( {
 		'confirm.subject': errorAt( 'confirm.subject' ),
 		'confirm.body': errorAt( 'confirm.body' ),
 	};
+	const routeErrors = errors.filter(
+		( error ) => error.path === 'mail.routes'
+	);
 	const tabHasError = ( name ) =>
 		errors.some( ( error ) => tabOf( error.path ) === name );
 
@@ -246,6 +253,37 @@ export default function Builder( {
 				dropErrors( ( error ) => error.path === `mail.${ key }` );
 			}
 		} );
+		// A changed routing is assumed corrected. Removing one keeps the errors of the others and
+		// moves them along, so nothing looks fixed that is not.
+		const before = form.mail.routes || [];
+		const after = next.mail.routes || [];
+		if ( before !== after ) {
+			const removedAt =
+				after.length === before.length - 1
+					? before.findIndex(
+							( route, index ) => route !== after[ index ]
+					  )
+					: -1;
+			setErrors( ( current ) =>
+				current
+					.filter(
+						( error ) =>
+							error.path !== 'mail.routes' ||
+							( removedAt >= 0
+								? error.route !== removedAt
+								: before[ error.route ] ===
+								  after[ error.route ] ) ||
+							error.route === undefined
+					)
+					.map( ( error ) =>
+						error.path === 'mail.routes' &&
+						removedAt >= 0 &&
+						error.route > removedAt
+							? { ...error, route: error.route - 1 }
+							: error
+					)
+			);
+		}
 		[ 'enabled', 'to_field', 'subject', 'body' ].forEach( ( key ) => {
 			if ( next.confirm[ key ] !== form.confirm[ key ] ) {
 				dropErrors( ( error ) =>
@@ -491,13 +529,15 @@ export default function Builder( {
 		dropErrors( ( error ) => error.field === id );
 		// Rules that look at the field stay and are marked, so nothing becomes shown or
 		// required unnoticed. Undo makes them valid again. The snackbar says so and is read out.
+		const uses = ( item ) =>
+			( item.conditions?.rules || [] ).some(
+				( rule ) => rule.field === id
+			);
 		const users = [ ...form.fields, ...( form.steps || [] ) ].filter(
-			( item ) =>
-				( item.conditions?.rules || [] ).some(
-					( rule ) => rule.field === id
-				)
+			uses
 		).length;
-		setRemoved( { field, index, users } );
+		const routeUsers = ( form.mail.routes || [] ).filter( uses ).length;
+		setRemoved( { field, index, users, routeUsers } );
 		const next = fields[ index ] || fields[ index - 1 ];
 		if ( selectedId === id ) {
 			setSelectedId( next?.id || null );
@@ -620,6 +660,16 @@ export default function Builder( {
 				: 'formwerk-type-0';
 		} else if ( error.path === 'fields' ) {
 			target = inSteps ? 'formwerk-add-step' : 'formwerk-add-field';
+		} else if ( error.path === 'mail.routes' ) {
+			const addressError =
+				error.code.startsWith( 'route_to' ) ||
+				error.code === 'mail_to_not_allowed';
+			target =
+				error.route === undefined || error.route === null
+					? 'formwerk-mail-route-add'
+					: `formwerk-mail-route-${ error.route }-${
+							addressError ? 'to' : 'condition'
+					  }`;
 		} else if ( error.path.startsWith( 'mail.' ) ) {
 			target = `formwerk-mail-${ error.path.slice( 5 ) }`;
 		} else if ( error.path.startsWith( 'confirm.' ) ) {
@@ -639,6 +689,15 @@ export default function Builder( {
 				field?.label || __( '(no label)', 'formwerk' ),
 				typeLabel( field?.type )
 			);
+		}
+		if ( error.path === 'mail.routes' ) {
+			return error.route === undefined || error.route === null
+				? __( 'Routing by answers', 'formwerk' )
+				: sprintf(
+						/* translators: %d: number of the routing. */
+						__( 'Routing %d', 'formwerk' ),
+						error.route + 1
+				  );
 		}
 		if ( error.path === 'steps' ) {
 			const index = form.steps.findIndex(
@@ -788,7 +847,7 @@ export default function Builder( {
 	}
 
 	const importedNote = __(
-		'This form was imported. The addresses under “Send to” come from the site it was exported from. Check them and save the form when they are right; only then does this note disappear.',
+		'This form was imported. The addresses under “Send to” and “Routing by answers” come from the site it was exported from. Check them and save the form when they are right; only then does this note disappear.',
 		'formwerk'
 	);
 
@@ -1134,6 +1193,7 @@ export default function Builder( {
 								<MailTab
 									form={ form }
 									errors={ mailErrors }
+									routeErrors={ routeErrors }
 									onChange={ updateForm }
 								/>
 							) }
@@ -1301,6 +1361,19 @@ export default function Builder( {
 												'formwerk'
 											),
 											removed.users
+									  )
+									: '' ) +
+							  ( removed.routeUsers
+									? ' ' +
+									  sprintf(
+											/* translators: %d: number of routings. */
+											_n(
+												'%d routing under “Notification” used it and needs a new field now.',
+												'%d routings under “Notification” used it and need a new field now.',
+												removed.routeUsers,
+												'formwerk'
+											),
+											removed.routeUsers
 									  )
 									: '' ) }
 					</Snackbar>

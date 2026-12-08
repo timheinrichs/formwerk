@@ -244,15 +244,29 @@ final class Access {
 	}
 
 	/**
-	 * Whether every address in a recipient list is allowed.
+	 * Whether a recipient list may be saved: it is one of the lists the form already had, unchanged
+	 * apart from order and case, or every address in it is allowed (on the list an administrator
+	 * allowed, in an allowed domain, or the administration address).
 	 *
-	 * @param string   $to          Comma-separated addresses.
+	 * Something that is not a single complete address is never allowed, so the domain checked
+	 * here is the one the mail goes to.
+	 *
+	 * @param string   $to          Comma-separated addresses, cleaned as they will be saved.
 	 * @param string[] $allowed     Addresses and "@domain" entries.
 	 * @param string   $admin_email The site's administration address, always allowed.
+	 * @param string[] $unchanged   Comma-separated lists the form had before; each may stay as it is.
 	 */
-	public static function recipients_allowed( string $to, array $allowed, string $admin_email ): bool {
+	public static function recipients_allowed( string $to, array $allowed, string $admin_email, array $unchanged = array() ): bool {
+		foreach ( $unchanged as $list ) {
+			if ( self::same_recipients( $to, (string) $list ) ) {
+				return true;
+			}
+		}
 		$allowed[] = strtolower( trim( $admin_email ) );
 		foreach ( self::addresses( $to ) as $address ) {
+			if ( false === filter_var( $address, FILTER_VALIDATE_EMAIL ) ) {
+				return false;
+			}
 			$domain = substr( (string) strrchr( $address, '@' ), 0 );
 			if ( ! in_array( $address, $allowed, true ) && ( '' === $domain || ! in_array( $domain, $allowed, true ) ) ) {
 				return false;

@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace Formwerk\Submissions;
 
 use Formwerk\Forms\Placeholders;
+use Formwerk\Forms\Routing;
 use WP_Error;
 
 /**
@@ -30,15 +31,16 @@ final class Notifier {
 	 * @param string                           $page   Address of the page the form was sent from.
 	 * @param int|null                         $time   When the submission arrived; now when null.
 	 *
-	 * @return array{sent: bool, error: string}
+	 * @return array{sent: bool, error: string, to: string} To: the addresses, separated by commas.
 	 */
 	public function send( array $form, array $fields, array $values, string $page, ?int $time = null ): array {
-		// Fixed addresses only: nothing a visitor typed decides where this mail goes.
-		$recipients = self::recipients( $form );
+		// Fixed addresses only: the answers choose among them, but nothing a visitor typed becomes a recipient.
+		$recipients = self::recipients( $form, $values );
 		if ( array() === $recipients ) {
 			return array(
 				'sent'  => false,
 				'error' => __( 'The form has no valid recipient address.', 'formwerk' ),
+				'to'    => '',
 			);
 		}
 
@@ -59,7 +61,7 @@ final class Notifier {
 			Placeholders::render( (string) $form['mail']['subject'], $fields, $values, $context, true ),
 			Placeholders::render( (string) $form['mail']['body'], $fields, $values, $context ),
 			$headers
-		);
+		) + array( 'to' => implode( ', ', $recipients ) );
 	}
 
 	/**
@@ -70,10 +72,12 @@ final class Notifier {
 	 * @param array<string, mixed>             $values Validated values.
 	 * @param string                           $page   Address of the page the form was sent from.
 	 * @param int|null                         $time   When the submission arrived; now when null.
+	 * @param string[]|null                    $reply  Who receives the notification of this submission; answers to
+	 *                                                 the confirmation go to the first. Null: the addresses under "Send to".
 	 *
 	 * @return array{status: string, error: string} Status is one of Store::MAIL_SENT, Store::MAIL_FAILED, CONFIRM_OFF, CONFIRM_SKIPPED.
 	 */
-	public function confirm( array $form, array $fields, array $values, string $page, ?int $time = null ): array {
+	public function confirm( array $form, array $fields, array $values, string $page, ?int $time = null, ?array $reply = null ): array {
 		$confirm = $form['confirm'] ?? array();
 		if ( empty( $confirm['enabled'] ) ) {
 			return array(
@@ -92,7 +96,7 @@ final class Notifier {
 		}
 
 		$headers = array();
-		$reply   = self::recipients( $form );
+		$reply   = $reply ?? Routing::addresses( (string) ( $form['mail']['to'] ?? '' ), 'is_email' );
 		if ( array() !== $reply ) {
 			// Answers to the confirmation reach the people who receive the submissions.
 			$headers[] = 'Reply-To: ' . $reply[0];
@@ -146,22 +150,16 @@ final class Notifier {
 	}
 
 	/**
-	 * The fixed recipient addresses of the notification.
+	 * Who receives the notification for these answers: the addresses of every recipient rule that
+	 * applies, or the addresses under "Send to" when none does.
 	 *
-	 * @param array<string, mixed> $form Form.
+	 * @param array<string, mixed> $form   Form in the default language, with its fields and mail settings.
+	 * @param array<string, mixed> $values Validated values of the shown fields.
 	 *
 	 * @return string[]
 	 */
-	private static function recipients( array $form ): array {
-		$recipients = array();
-		foreach ( explode( ',', (string) ( $form['mail']['to'] ?? '' ) ) as $recipient ) {
-			$recipient = trim( $recipient );
-			if ( is_email( $recipient ) ) {
-				$recipients[] = $recipient;
-			}
-		}
-
-		return $recipients;
+	public static function recipients( array $form, array $values ): array {
+		return Routing::recipients( (array) ( $form['mail'] ?? array() ), (array) ( $form['fields'] ?? array() ), $values, 'is_email' );
 	}
 
 	/**

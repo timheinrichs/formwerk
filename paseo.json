@@ -1,0 +1,27 @@
+{
+  "scripts": {
+    "dev-instanz": {
+      "type": "service",
+      "command": "src=\"$PWD\"; cd \"$HOME/Repos/formwerk-dev\" || exit 1; trap 'docker compose stop; exit 0' INT TERM HUP; FORMWERK_DIR=\"$src\" bash setup.sh || exit 1; docker compose logs -f --tail 20 wordpress & wait $!; docker compose stop",
+      "port": 8480
+    },
+    "assets-watch": {
+      "command": "npm run start"
+    },
+    "build": {
+      "command": "npm run build"
+    },
+    "zip": {
+      "command": "bash bin/build-zip.sh"
+    },
+    "test": {
+      "command": "composer test"
+    },
+    "lint": {
+      "command": "composer lint && npm run lint:js && npm run lint:css"
+    },
+    "dev-instanz-stop": {
+      "command": "cd \"$HOME/Repos/formwerk-dev\" && docker compose stop"
+    }
+  }
+}

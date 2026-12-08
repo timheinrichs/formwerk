@@ -235,6 +235,27 @@ final class Conditions {
 	}
 
 	/**
+	 * Whether a condition applies to the answers of a whole submission, for example to decide
+	 * who receives its email.
+	 *
+	 * @param array<string, mixed>             $condition Clean condition.
+	 * @param array<int, array<string, mixed>> $fields    Fields of the form.
+	 * @param array<string, mixed>             $values    Answers of the shown fields, by field name. A field
+	 *                                                    hidden by a condition has no answer and counts as empty.
+	 */
+	public static function holds( array $condition, array $fields, array $values ): bool {
+		$answers = array();
+		foreach ( $fields as $field ) {
+			$name = (string) ( $field['name'] ?? '' );
+			if ( '' !== $name && array_key_exists( $name, $values ) ) {
+				$answers[ (string) $field['id'] ] = $values[ $name ];
+			}
+		}
+
+		return self::applies( $condition, $fields, $answers );
+	}
+
+	/**
 	 * Whether a condition applies to the answers given so far.
 	 *
 	 * @param array<string, mixed>             $condition Clean condition.
@@ -333,9 +354,9 @@ final class Conditions {
 	 * The first problem of a condition, or ''.
 	 *
 	 * @param array<string, mixed>                $condition Clean condition.
-	 * @param array<string, array<string, mixed>> $before    Fields that come before, by ID.
+	 * @param array<string, array<string, mixed>> $before    Fields the rules may look at, by ID.
 	 */
-	private static function problem( array $condition, array $before ): string {
+	public static function problem( array $condition, array $before ): string {
 		foreach ( $condition['rules'] as $rule ) {
 			$source = $before[ $rule['field'] ] ?? null;
 			if ( null === $source || ! Schema::has_value( (string) $source['type'] ) ) {

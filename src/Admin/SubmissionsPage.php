@@ -432,10 +432,18 @@ final class SubmissionsPage {
 		}
 		$resent_confirmation = is_array( $result ) && 'confirmation' === ( $result['kind'] ?? '' );
 		if ( is_array( $result ) && $result['sent'] ) {
-			$message = $resent_confirmation && '' !== ( $result['to'] ?? '' )
-				/* translators: %s: email address. */
-				? sprintf( __( 'Confirmation sent to %s.', 'formwerk' ), $result['to'] )
-				: __( 'Notification sent.', 'formwerk' );
+			$to = (string) ( $result['to'] ?? '' );
+			if ( $resent_confirmation ) {
+				$message = '' !== $to
+					/* translators: %s: email address. */
+					? sprintf( __( 'Confirmation sent to %s.', 'formwerk' ), $to )
+					: __( 'Confirmation sent.', 'formwerk' );
+			} else {
+				$message = '' !== $to
+					/* translators: %s: one or more email addresses, separated by commas. */
+					? sprintf( __( 'Notification sent to %s.', 'formwerk' ), $to )
+					: __( 'Notification sent.', 'formwerk' );
+			}
 			printf( '<div class="notice notice-success"><p>%s</p></div>', esc_html( $message ) );
 		} elseif ( is_array( $result ) && $resent_confirmation ) {
 			printf(
@@ -529,6 +537,15 @@ final class SubmissionsPage {
 		printf( '<tr><th scope="row">%s</th><td>%s</td></tr>', esc_html__( 'Language', 'formwerk' ), esc_html( self::language( $item['lang'] ) ) );
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in SubmissionsTable::mail_status().
 		printf( '<tr><th scope="row">%s</th><td>%s</td></tr>', esc_html__( 'Notification email', 'formwerk' ), SubmissionsTable::mail_status( $item ) );
+		// Recorded since 0.9.0; the routings may have chosen other addresses than "Send to". Sending
+		// again uses the routings as they are then, so this names the latest attempt.
+		if ( '' !== $item['mail_to'] ) {
+			printf(
+				'<tr><th scope="row">%s</th><td>%s</td></tr>',
+				Store::MAIL_SENT === $item['mail_status'] ? esc_html__( 'Last sent to', 'formwerk' ) : esc_html__( 'Intended for', 'formwerk' ),
+				esc_html( $item['mail_to'] )
+			);
+		}
 		$has_confirm = 'off' !== $item['confirm_status'];
 		if ( $has_confirm ) {
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in SubmissionsTable::confirm_status().
@@ -550,6 +567,9 @@ final class SubmissionsPage {
 		}
 		printf( '<a class="button button-link-delete" href="%s">%s</a>', esc_url( self::confirm_url( array( (int) $item['id'] ) ) ), esc_html__( 'Delete submission', 'formwerk' ) );
 		echo '</p>';
+		if ( $form_exists ) {
+			printf( '<p class="description">%s</p>', esc_html__( 'Sending the notification again uses the form’s current recipients and routings.', 'formwerk' ) );
+		}
 	}
 
 	/**
