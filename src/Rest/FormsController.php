@@ -11,6 +11,7 @@ namespace Formwerk\Rest;
 
 use Formwerk\Admin\Access;
 use Formwerk\Forms\FormRepository;
+use Formwerk\Forms\Routing;
 use Formwerk\Forms\Transfer;
 use Formwerk\Frontend\Controller as FrontendController;
 use Formwerk\Plugin;
@@ -198,7 +199,7 @@ final class FormsController {
 		}
 		$id      = (int) $request['id'];
 		$current = $id > 0 ? $this->forms->find( $id ) : null;
-		$blocked = $this->recipients_blocked( $params, null === $current ? null : (string) $current['mail']['to'] );
+		$blocked = $this->recipients_blocked( $params, null === $current ? null : (array) $current['mail'] );
 		if ( null !== $blocked ) {
 			return $this->rejected( array( $blocked ), __( 'The form was not saved. Please correct the points listed below.', 'formwerk' ) );
 		}
@@ -286,27 +287,44 @@ final class FormsController {
 
 	/**
 	 * People who may not change the email settings may only send notifications to addresses an
-	 * administrator allowed under "Access". Recipients that are already saved may stay.
+	 * administrator allowed under "Access". A list the form already had may stay as it is: "Send to"
+	 * its own previous addresses, a routing the addresses of one of the previous routings. So
+	 * addresses cannot be moved where they would receive more than an administrator set up.
 	 *
-	 * @param array<string, mixed> $params  Form as sent.
-	 * @param string|null          $current Recipients saved so far; null for a new form.
+	 * Checked on the values as they will be saved, so shortening cannot change an address afterwards.
 	 *
-	 * @return array<string, string>|null The error, or null when the recipients may be used.
+	 * @param array<string, mixed>      $params  Form as sent.
+	 * @param array<string, mixed>|null $current Mail settings saved so far; null for a new form.
+	 *
+	 * @return array<string, mixed>|null The error, or null when the recipients may be used.
 	 */
-	private function recipients_blocked( array $params, ?string $current ): ?array {
+	private function recipients_blocked( array $params, ?array $current ): ?array {
 		if ( current_user_can( Plugin::capability() ) ) {
 			return null;
 		}
-		$to = isset( $params['mail']['to'] ) && is_string( $params['mail']['to'] ) ? $params['mail']['to'] : '';
-		if ( ( null !== $current && Access::same_recipients( $to, $current ) )
-			|| Access::recipients_allowed( $to, Access::recipients(), (string) get_option( 'admin_email' ) ) ) {
-			return null;
+		$mail    = isset( $params['mail'] ) && is_array( $params['mail'] ) ? $params['mail'] : array();
+		$allowed = Access::recipients();
+		$admin   = (string) get_option( 'admin_email' );
+		$to      = Routing::line( isset( $mail['to'] ) && is_string( $mail['to'] ) ? $mail['to'] : '' );
+		$before  = null === $current ? array() : array( (string) ( $current['to'] ?? '' ) );
+		if ( ! Access::recipients_allowed( $to, $allowed, $admin, $before ) ) {
+			return array(
+				'path' => 'mail.to',
+				'code' => 'mail_to_not_allowed',
+			);
+		}
+		$before = null === $current ? array() : array_column( Routing::clean( $current['routes'] ?? array() ), 'to' );
+		foreach ( Routing::clean( $mail['routes'] ?? array() ) as $index => $route ) {
+			if ( ! Access::recipients_allowed( $route['to'], $allowed, $admin, $before ) ) {
+				return array(
+					'path'  => 'mail.routes',
+					'route' => $index,
+					'code'  => 'mail_to_not_allowed',
+				);
+			}
 		}
 
-		return array(
-			'path' => 'mail.to',
-			'code' => 'mail_to_not_allowed',
-		);
+		return null;
 	}
 
 	/**
@@ -441,6 +459,30 @@ final class FormsController {
 				return __( 'You can only send notifications to addresses an administrator allowed under “Formwerk → Access”. Ask an administrator to add the address, or keep the previous one.', 'formwerk' );
 			case 'mail_to_placeholder':
 				return __( 'Only fixed email addresses can be used here, no placeholders. To send a copy to the person who filled in the form, switch on the confirmation in the “Confirmation” tab.', 'formwerk' );
+			case 'route_to_required':
+				return __( 'Enter the email addresses for this routing, or remove the routing.', 'formwerk' );
+			case 'route_to_invalid':
+				return __( 'Enter complete email addresses, separated by commas, for example sales@example.com.', 'formwerk' );
+			case 'route_to_placeholder':
+				return __( 'Only fixed email addresses can be used here, no placeholders. Nothing a visitor types can decide where the notification goes.', 'formwerk' );
+			case 'route_conditions_required':
+				return __( 'Add at least one rule that says when this routing applies, or put its addresses under “Send to”.', 'formwerk' );
+			case 'route_source':
+				return __( 'A rule looks at a field that was removed or has no answer. Choose another field, or remove the rule.', 'formwerk' );
+			case 'route_op':
+				return __( 'A rule compares in a way that does not fit its field. Choose another comparison.', 'formwerk' );
+			case 'route_value':
+				return __( 'A rule is missing the value to compare with. Enter it, or remove the rule.', 'formwerk' );
+			case 'route_option':
+				return __( 'A rule uses an option that no longer exists. Choose one of the current options.', 'formwerk' );
+			case 'route_number':
+				return __( 'A rule compares a number field with something that is not a number. Enter a number like 18 or 2.5.', 'formwerk' );
+			case 'route_date':
+				return __( 'A rule compares a date field with something that is not a date. Choose a date.', 'formwerk' );
+			case 'route_time':
+				return __( 'A rule compares a time field with something that is not a time. Choose a time.', 'formwerk' );
+			case 'too_many_routes':
+				return __( 'A form can have at most 20 routings. Remove some, or combine their rules.', 'formwerk' );
 			case 'confirm_no_email_field':
 				return __( 'The confirmation needs an email field in the form. Add one under “Fields”, or switch the confirmation off.', 'formwerk' );
 			case 'confirm_to_required':

@@ -36,6 +36,21 @@ final class TransferTest extends TestCase {
 				'to'      => 'office@example.com',
 				'subject' => 'New registration',
 				'body'    => '{all_fields}',
+				'routes'  => array(
+					array(
+						'to'         => 'events@example.com',
+						'conditions' => array(
+							'mode'  => 'all',
+							'rules' => array(
+								array(
+									'field' => 'f1',
+									'op'    => 'contains',
+									'value' => 'example.org',
+								),
+							),
+						),
+					),
+				),
 			),
 			'confirm'  => array( 'enabled' => false ),
 			'messages' => array(
@@ -57,6 +72,8 @@ final class TransferTest extends TestCase {
 		$this->assertSame( array( 'title', 'fields', 'steps', 'mail', 'confirm', 'messages', 'settings' ), array_keys( $export['form'] ) );
 		$this->assertSame( 'Registration', $export['form']['title'] );
 		$this->assertSame( $this->form()['fields'], $export['form']['fields'] );
+		// Recipient rules travel with the mail settings.
+		$this->assertSame( $this->form()['mail']['routes'], $export['form']['mail']['routes'] );
 	}
 
 	public function test_export_leaves_default_texts_empty_so_they_follow_the_language(): void {

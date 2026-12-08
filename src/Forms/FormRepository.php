@@ -229,6 +229,13 @@ final class FormRepository {
 				'code' => str_contains( $mail['to'], '{' ) ? 'mail_to_placeholder' : 'mail_to_invalid',
 			);
 		}
+		$errors = array_merge( $errors, Routing::errors( $mail['routes'], $schema['fields'], 'is_email' ) );
+		if ( Routing::too_many( $input['mail']['routes'] ?? null ) ) {
+			$errors[] = array(
+				'path' => 'mail.routes',
+				'code' => 'too_many_routes',
+			);
+		}
 
 		if ( array() !== $errors ) {
 			return array(
@@ -374,7 +381,7 @@ final class FormRepository {
 	 *
 	 * @param mixed $raw Stored or submitted value.
 	 *
-	 * @return array{to:string, subject:string, body:string}
+	 * @return array{to:string, subject:string, body:string, routes:array<int, array<string, mixed>>}
 	 */
 	private function mail( $raw ): array {
 		$raw = is_array( $raw ) ? $raw : array();
@@ -382,13 +389,15 @@ final class FormRepository {
 		return array(
 			// The mail is plain text: only control characters go, so text in angle brackets
 			// such as "<{field:email}>" and percent signs survive saving.
-			'to'      => isset( $raw['to'] ) && is_string( $raw['to'] ) ? self::line( $raw['to'], 1000 ) : (string) get_option( 'admin_email' ),
+			'to'      => isset( $raw['to'] ) && is_string( $raw['to'] ) ? Routing::line( $raw['to'] ) : (string) get_option( 'admin_email' ),
 			/* translators: {form} is a placeholder and must stay as it is. */
 			'subject' => isset( $raw['subject'] ) && is_string( $raw['subject'] ) ? self::line( $raw['subject'], 300 ) : __( 'New submission: {form}', 'formwerk' ),
 			'body'    => isset( $raw['body'] ) && is_string( $raw['body'] )
 				? self::lines( $raw['body'], 20000 )
 				/* translators: The words in braces are placeholders and must stay as they are. */
 				: __( "{all_fields}\n\n--\nSent with the form \"{form}\" on {page} ({date}).", 'formwerk' ),
+			// Other recipients depending on the answers; "to" receives the email when none applies.
+			'routes'  => Routing::clean( $raw['routes'] ?? array() ),
 		);
 	}
 

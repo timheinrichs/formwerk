@@ -20,7 +20,7 @@ final class Store {
 	public const MAIL_FAILED  = 'failed';
 	public const MAIL_UNSENT  = 'unsent';
 
-	private const DB_VERSION        = '2';
+	private const DB_VERSION        = '3';
 	private const DB_VERSION_OPTION = 'formwerk_db_version';
 
 	/**
@@ -54,6 +54,7 @@ final class Store {
 				data longtext NOT NULL,
 				mail_status varchar(20) NOT NULL DEFAULT 'pending',
 				mail_error text NOT NULL,
+				mail_to text NOT NULL,
 				confirm_status varchar(20) NOT NULL DEFAULT 'off',
 				confirm_error text NOT NULL,
 				PRIMARY KEY  (id),
@@ -64,7 +65,7 @@ final class Store {
 		// Only remember the version once the newest column exists: an existing table counts as
 		// "there" even when adding columns failed, and then every new submission would fail.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Schema check of the plugin's own table.
-		if ( null === $wpdb->get_var( "SHOW COLUMNS FROM {$table} LIKE 'confirm_status'" ) ) {
+		if ( null === $wpdb->get_var( "SHOW COLUMNS FROM {$table} LIKE 'mail_to'" ) ) {
 			return;
 		}
 		$previous = get_option( self::DB_VERSION_OPTION );
@@ -141,10 +142,11 @@ final class Store {
 				'data'           => $json,
 				'mail_status'    => self::MAIL_PENDING,
 				'mail_error'     => '',
+				'mail_to'        => '',
 				'confirm_status' => 'off',
 				'confirm_error'  => '',
 			),
-			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
+			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' )
 		);
 
 		return 1 === $written ? (int) $wpdb->insert_id : 0;
@@ -156,19 +158,26 @@ final class Store {
 	 * @param int    $id     Submission ID.
 	 * @param string $status One of the MAIL_* constants.
 	 * @param string $error  Error message when the mail failed.
+	 * @param string $to     Comma-separated addresses the mail went to, or was meant for. Empty keeps
+	 *                       the addresses recorded before.
 	 */
-	public function set_mail_status( int $id, string $status, string $error = '' ): void {
+	public function set_mail_status( int $id, string $status, string $error = '', string $to = '' ): void {
 		global $wpdb;
 
+		$row = array(
+			'mail_status' => $status,
+			'mail_error'  => mb_substr( $error, 0, 1000 ),
+		);
+		if ( '' !== $to ) {
+			// Room for every routing plus "Send to", so no address is ever cut in half.
+			$row['mail_to'] = mb_substr( $to, 0, 30000 );
+		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Own table.
 		$wpdb->update(
 			self::table(),
-			array(
-				'mail_status' => $status,
-				'mail_error'  => mb_substr( $error, 0, 1000 ),
-			),
+			$row,
 			array( 'id' => $id ),
-			array( '%s', '%s' ),
+			array_fill( 0, count( $row ), '%s' ),
 			array( '%d' )
 		);
 	}
@@ -407,6 +416,8 @@ final class Store {
 			'confirm_to'     => isset( $data['confirm_to'] ) && is_string( $data['confirm_to'] ) ? $data['confirm_to'] : '',
 			'mail_status'    => (string) $row['mail_status'],
 			'mail_error'     => (string) $row['mail_error'],
+			// Empty for submissions from before the recipients were recorded.
+			'mail_to'        => (string) ( $row['mail_to'] ?? '' ),
 			// Rows from before the confirmation existed have no such columns until the table is updated.
 			'confirm_status' => (string) ( $row['confirm_status'] ?? 'off' ),
 			'confirm_error'  => (string) ( $row['confirm_error'] ?? '' ),

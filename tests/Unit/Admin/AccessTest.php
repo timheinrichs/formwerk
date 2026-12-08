@@ -147,6 +147,26 @@ final class AccessTest extends TestCase {
 		$this->assertFalse( Access::recipients_allowed( 'someone@example.com', $allowed, 'admin@site.test' ) );
 	}
 
+	public function test_a_list_the_form_had_may_stay_unchanged(): void {
+		$allowed   = array( 'office@example.com' );
+		$unchanged = array( 'Old@Elsewhere.test, office@example.com', 'a@x.de, b@y.de' );
+
+		$this->assertTrue( Access::recipients_allowed( 'office@example.com,old@elsewhere.test', $allowed, 'admin@site.test', $unchanged ) );
+		$this->assertTrue( Access::recipients_allowed( 'B@y.de, a@x.de', $allowed, 'admin@site.test', $unchanged ) );
+		// Taking an address out of its list, or adding one, needs the allowed list again.
+		$this->assertFalse( Access::recipients_allowed( 'old@elsewhere.test', $allowed, 'admin@site.test', $unchanged ) );
+		$this->assertFalse( Access::recipients_allowed( 'b@y.de', $allowed, 'admin@site.test', $unchanged ) );
+		$this->assertTrue( Access::recipients_allowed( 'office@example.com', $allowed, 'admin@site.test', $unchanged ) );
+	}
+
+	public function test_something_that_is_not_one_address_is_never_allowed(): void {
+		$allowed = array( '@team.example.org' );
+
+		// The last "@" names an allowed domain, but the mail would go elsewhere.
+		$this->assertFalse( Access::recipients_allowed( 'me@evil.test@team.example.org', $allowed, 'admin@site.test' ) );
+		$this->assertTrue( Access::recipients_allowed( 'me@team.example.org', $allowed, 'admin@site.test' ) );
+	}
+
 	public function test_same_recipients_ignores_order_case_and_spaces(): void {
 		$this->assertTrue( Access::same_recipients( 'a@x.de, B@y.de', 'b@y.de,a@x.de' ) );
 		$this->assertFalse( Access::same_recipients( 'a@x.de', 'a@x.de, c@z.de' ) );

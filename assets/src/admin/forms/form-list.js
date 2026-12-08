@@ -85,6 +85,15 @@ function locate( error, form ) {
 					index + 1
 			  );
 	}
+	if ( error.path === 'mail.routes' ) {
+		return error.route === undefined || error.route === null
+			? __( 'Notification: routing by answers', 'formwerk' )
+			: sprintf(
+					/* translators: %d: number of the routing. */
+					__( 'Notification: routing %d', 'formwerk' ),
+					error.route + 1
+			  );
+	}
 	if ( error.step ) {
 		const index = steps.findIndex( ( step ) => step?.id === error.step );
 		return sprintf(
@@ -400,7 +409,7 @@ export default function FormList( { onOpen, focusFormId } ) {
 						sprintf(
 							/* translators: %s: name of the imported form. */
 							__(
-								'“%s” was imported. The addresses under “Send to” come from the site it was exported from: check them before you add the form to a page.',
+								'“%s” was imported. The addresses under “Send to” and in the routings come from the site it was exported from: check them before you add the form to a page.',
 								'formwerk'
 							),
 							form.title

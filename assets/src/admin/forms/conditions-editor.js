@@ -91,6 +91,44 @@ function fitRule( rule, source, previousType = null ) {
 }
 
 /**
+ * A first rule for a new condition: it looks at the last of the given fields.
+ *
+ * @param {Object[]} sources Fields the rule may look at.
+ * @return {Object} Rule.
+ */
+function createRule( sources ) {
+	const source = sources[ sources.length - 1 ];
+	return fitRule( { field: source?.id || '', op: '', value: '' }, source );
+}
+
+/**
+ * A first rule for a new routing: routings mostly depend on a choice, like “Topic” is
+ * “Invoice”, so the first field with options (and its first option) comes first.
+ *
+ * @param {Object[]} sources Fields the rule may look at.
+ * @return {Object} Rule.
+ */
+export function routeRule( sources ) {
+	const choice = sources.find(
+		( field ) => hasOptions( field.type ) || field.type === 'consent'
+	);
+	return choice
+		? fitRule( { field: choice.id, op: '', value: '' }, choice )
+		: createRule( sources );
+}
+
+/**
+ * The fields a routing rule may look at: every field with an answer, because the email goes
+ * out after the whole form was sent.
+ *
+ * @param {Object[]} fields Fields in the order of the form.
+ * @return {Object[]} Fields.
+ */
+export function routeSources( fields ) {
+	return fields.filter( ( field ) => hasValue( field.type ) );
+}
+
+/**
  * The fields a condition may look at: fields with an answer that come before.
  *
  * @param {Object[]}    fields Fields in the order of the form.
@@ -128,21 +166,31 @@ export function sourcesFor( fields, target, step = null, steps = null ) {
 /**
  * Says whether a rule can be used, and why not.
  *
- * @param {Object}   rule    Rule.
- * @param {Object[]} sources Fields the rule may look at.
- * @param {Object[]} fields  All fields.
+ * @param {Object}   rule     Rule.
+ * @param {Object[]} sources  Fields the rule may look at.
+ * @param {Object[]} fields   All fields.
+ * @param {boolean}  forRoute Whether the rule belongs to a routing.
  * @return {{message: string, part: string}|null} Problem and the part it is about ('field' or 'value').
  */
-function ruleProblem( rule, sources, fields ) {
+function ruleProblem( rule, sources, fields, forRoute = false ) {
 	const source = sources.find( ( field ) => field.id === rule.field );
 	if ( ! source ) {
+		const exists = fields.some( ( field ) => field.id === rule.field );
+		let message = __(
+			'This field now comes later. Choose a field that comes before.',
+			'formwerk'
+		);
+		if ( exists && forRoute ) {
+			// A routing may look at any field; this one has no answer (any more).
+			message = __(
+				'This field has no answer to compare. Choose another field.',
+				'formwerk'
+			);
+		}
 		return {
 			part: 'field',
-			message: fields.some( ( field ) => field.id === rule.field )
-				? __(
-						'This field now comes later. Choose a field that comes before.',
-						'formwerk'
-				  )
+			message: exists
+				? message
 				: __(
 						'This field was removed. Choose another field, or remove the rule.',
 						'formwerk'
@@ -177,14 +225,15 @@ function ruleProblem( rule, sources, fields ) {
 /**
  * The first problem of a field's or step's condition, or ''.
  *
- * @param {Object}   item    Field or step with `conditions`.
- * @param {Object[]} sources Fields its rules may look at.
- * @param {Object[]} fields  All fields.
+ * @param {Object}   item     Field, step or routing with `conditions`.
+ * @param {Object[]} sources  Fields its rules may look at.
+ * @param {Object[]} fields   All fields.
+ * @param {boolean}  forRoute Whether the condition belongs to a routing.
  * @return {string} Problem.
  */
-export function conditionProblem( item, sources, fields ) {
+export function conditionProblem( item, sources, fields, forRoute = false ) {
 	for ( const rule of item?.conditions?.rules || [] ) {
-		const problem = ruleProblem( rule, sources, fields );
+		const problem = ruleProblem( rule, sources, fields, forRoute );
 		if ( problem ) {
 			return problem.message;
 		}
@@ -253,10 +302,11 @@ function Rule( {
 	onChange,
 	onRemove,
 	removeLabel,
+	forRoute = false,
 } ) {
 	const source = sources.find( ( field ) => field.id === rule.field );
 	const known = fields.find( ( field ) => field.id === rule.field );
-	const problem = ruleProblem( rule, sources, fields );
+	const problem = ruleProblem( rule, sources, fields, forRoute );
 	const type = source?.type || known?.type || 'text';
 	const needsValue = OPS_WITH_VALUE.includes( rule.op );
 	const problemId = `${ id }-problem`;
@@ -270,16 +320,21 @@ function Rule( {
 		label: fieldName( field ),
 	} ) );
 	if ( ! source ) {
-		fieldOptions.unshift( {
-			value: rule.field,
-			label: known
-				? sprintf(
-						/* translators: %s: field label. */
-						__( '%s (comes later)', 'formwerk' ),
-						fieldName( known )
-				  )
-				: __( '(removed field)', 'formwerk' ),
-		} );
+		let label = __( '(removed field)', 'formwerk' );
+		if ( known && forRoute ) {
+			label = sprintf(
+				/* translators: %s: field label. */
+				__( '%s (no answer)', 'formwerk' ),
+				fieldName( known )
+			);
+		} else if ( known ) {
+			label = sprintf(
+				/* translators: %s: field label. */
+				__( '%s (comes later)', 'formwerk' ),
+				fieldName( known )
+			);
+		}
+		fieldOptions.unshift( { value: rule.field, label } );
 	}
 
 	let valueControl = null;
@@ -388,7 +443,7 @@ function Rule( {
 
 /**
  * Edits the condition of a field or a step: off (always shown) or rules that must all, or
- * at least one, apply.
+ * at least one, apply. For a routing of the notification the condition is always on.
  *
  * @param {Object}   props           Props.
  * @param {string}   props.id        ID of the wrapper; jumps to errors land in it.
@@ -396,6 +451,7 @@ function Rule( {
  * @param {Object[]} props.sources   Fields the rules may look at.
  * @param {Object[]} props.fields    All fields, to name rules that point elsewhere.
  * @param {boolean}  props.forStep   Whether the condition belongs to a step.
+ * @param {boolean}  props.forRoute  Whether the condition decides who receives the notification.
  * @param {string}   props.error     Message from saving, or ''.
  * @param {Function} props.onChange  Receives the new condition.
  */
@@ -405,6 +461,7 @@ export default function ConditionsEditor( {
 	sources,
 	fields,
 	forStep = false,
+	forRoute = false,
 	error = '',
 	onChange,
 } ) {
@@ -412,7 +469,7 @@ export default function ConditionsEditor( {
 	const stash = useRef( {} );
 	const rules = condition?.rules || [];
 	const mode = condition?.mode === 'any' ? 'any' : 'all';
-	const isOn = rules.length > 0;
+	const isOn = forRoute || rules.length > 0;
 	const set = ( next ) => onChange( { mode, rules, ...next } );
 	const focusIn = ( selector ) =>
 		window.setTimeout(
@@ -424,13 +481,7 @@ export default function ConditionsEditor( {
 			80
 		);
 
-	const newRule = () => {
-		const source = sources[ sources.length - 1 ];
-		return fitRule(
-			{ field: source?.id || '', op: '', value: '' },
-			source
-		);
-	};
+	const newRule = () => createRule( sources );
 
 	const toggle = ( checked ) => {
 		if ( checked ) {
@@ -462,11 +513,16 @@ export default function ConditionsEditor( {
 	const removeRule = ( index ) => {
 		const next = rules.filter( ( _, position ) => position !== index );
 		set( { rules: next } );
-		speak(
-			next.length
-				? __( 'Rule removed.', 'formwerk' )
-				: __( 'Rule removed. Always shown now.', 'formwerk' )
-		);
+		let spoken = __( 'Rule removed. Always shown now.', 'formwerk' );
+		if ( next.length ) {
+			spoken = __( 'Rule removed.', 'formwerk' );
+		} else if ( forRoute ) {
+			spoken = __(
+				'Rule removed. Add a rule, otherwise this routing cannot be saved.',
+				'formwerk'
+			);
+		}
+		speak( spoken );
 		if ( next.length ) {
 			window.setTimeout(
 				() =>
@@ -481,7 +537,11 @@ export default function ConditionsEditor( {
 				80
 			);
 		} else {
-			focusIn( 'input[type="checkbox"]' );
+			focusIn(
+				forRoute
+					? '.formwerk-conditions__add'
+					: 'input[type="checkbox"]'
+			);
 		}
 	};
 
@@ -489,7 +549,7 @@ export default function ConditionsEditor( {
 		? __( 'Show this step only under a condition', 'formwerk' )
 		: __( 'Show this field only under a condition', 'formwerk' );
 
-	if ( ! sources.length && ! isOn ) {
+	if ( ! sources.length && ! isOn && ! forRoute ) {
 		return (
 			<div className="formwerk-conditions" id={ id }>
 				<ToggleControl
@@ -516,20 +576,22 @@ export default function ConditionsEditor( {
 
 	return (
 		<div className="formwerk-conditions" id={ id }>
-			<ToggleControl
-				__nextHasNoMarginBottom
-				label={ toggleLabel }
-				checked={ isOn }
-				onChange={ toggle }
-				help={
-					isOn
-						? undefined
-						: __(
-								'For example: show “Billing address” only when “Different billing address” is checked. Hidden fields are never required and are not sent.',
-								'formwerk'
-						  )
-				}
-			/>
+			{ ! forRoute && (
+				<ToggleControl
+					__nextHasNoMarginBottom
+					label={ toggleLabel }
+					checked={ isOn }
+					onChange={ toggle }
+					help={
+						isOn
+							? undefined
+							: __(
+									'For example: show “Billing address” only when “Different billing address” is checked. Hidden fields are never required and are not sent.',
+									'formwerk'
+							  )
+					}
+				/>
+			) }
 			{ error && (
 				<p className="formwerk-field-error" id={ `${ id }-error` }>
 					<span>
@@ -542,7 +604,11 @@ export default function ConditionsEditor( {
 					{ rules.length > 1 && (
 						<SelectControl
 							{ ...controlProps }
-							label={ __( 'Show when', 'formwerk' ) }
+							label={
+								forRoute
+									? __( 'Send when', 'formwerk' )
+									: __( 'Show when', 'formwerk' )
+							}
 							value={ mode }
 							options={ [
 								{
@@ -568,6 +634,7 @@ export default function ConditionsEditor( {
 							number={ index + 1 }
 							sources={ sources }
 							fields={ fields }
+							forRoute={ forRoute }
 							onChange={ ( next ) =>
 								set( {
 									rules: rules.map( ( item, position ) =>
@@ -583,7 +650,16 @@ export default function ConditionsEditor( {
 							) }
 						/>
 					) ) }
+					{ forRoute && ! rules.length && (
+						<p className="formwerk-hint">
+							{ __(
+								'Add at least one rule that says when this routing applies.',
+								'formwerk'
+							) }
+						</p>
+					) }
 					<Button
+						className="formwerk-conditions__add"
 						variant="secondary"
 						icon="plus"
 						onClick={ addRule }

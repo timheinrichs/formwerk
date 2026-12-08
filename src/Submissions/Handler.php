@@ -282,9 +282,10 @@ final class Handler {
 			Wpml::default_language(),
 			fn(): array => $this->notifier->send( $form, $snapshot, $values, $page )
 		);
-		$this->store->set_mail_status( $id, $mail['sent'] ? Store::MAIL_SENT : Store::MAIL_FAILED, $mail['error'] );
+		$this->store->set_mail_status( $id, $mail['sent'] ? Store::MAIL_SENT : Store::MAIL_FAILED, $mail['error'], $mail['to'] );
 
-		$confirm = $this->confirm( $shown, $snapshot, $values, $page );
+		// Answers to the confirmation go to whoever received this submission.
+		$confirm = $this->confirm( $shown, $snapshot, $values, $page, Notifier::recipients( $form, $values ) );
 		if ( Notifier::CONFIRM_OFF !== $confirm['status'] ) {
 			$this->store->set_confirm_status( $id, $confirm['status'], $confirm['error'] );
 		}
@@ -339,12 +340,13 @@ final class Handler {
 				);
 			}
 			// In the language the person used when sending the form.
+			$reply  = Notifier::recipients( $form, $submission['values'] );
 			$result = Wpml::in_language(
 				Wpml::code_of( $submission['lang'] ),
-				function () use ( $form, $submission, $received ): array {
+				function () use ( $form, $submission, $received, $reply ): array {
 					$shown = $this->wpml->translate( $form );
 
-					return $this->notifier->confirm( $shown, self::relabel( $submission['fields'], $shown ), self::reword( $submission['values'], $shown ), $submission['page'], $received );
+					return $this->notifier->confirm( $shown, self::relabel( $submission['fields'], $shown ), self::reword( $submission['values'], $shown ), $submission['page'], $received, $reply );
 				}
 			);
 			$this->store->set_confirm_status( $id, $result['status'], $result['error'] );
@@ -360,7 +362,7 @@ final class Handler {
 			Wpml::default_language(),
 			fn(): array => $this->notifier->send( $form, $submission['fields'], $submission['values'], $submission['page'], $received )
 		);
-		$this->store->set_mail_status( $id, $mail['sent'] ? Store::MAIL_SENT : Store::MAIL_FAILED, $mail['error'] );
+		$this->store->set_mail_status( $id, $mail['sent'] ? Store::MAIL_SENT : Store::MAIL_FAILED, $mail['error'], $mail['to'] );
 
 		return $mail;
 	}
@@ -376,10 +378,11 @@ final class Handler {
 	 * @param array<int, array<string, mixed>> $snapshot Field snapshot.
 	 * @param array<string, mixed>             $values   Validated values.
 	 * @param string                           $page     Page URL.
+	 * @param string[]                         $reply    Who received the notification.
 	 *
 	 * @return array{status: string, error: string}
 	 */
-	private function confirm( array $shown, array $snapshot, array $values, string $page ): array {
+	private function confirm( array $shown, array $snapshot, array $values, string $page, array $reply ): array {
 		$address = empty( $shown['confirm']['enabled'] ) ? '' : Notifier::confirm_address( $shown, $values );
 		// Web address fields are left out of the confirmation, so it cannot carry a link to a
 		// stranger's inbox; the rest of the confirmation is still sent.
@@ -405,7 +408,7 @@ final class Handler {
 			}
 		}
 
-		return $this->notifier->confirm( $shown, self::relabel( $snapshot, $shown ), self::reword( $values, $shown ), $page );
+		return $this->notifier->confirm( $shown, self::relabel( $snapshot, $shown ), self::reword( $values, $shown ), $page, null, $reply );
 	}
 
 	/**
