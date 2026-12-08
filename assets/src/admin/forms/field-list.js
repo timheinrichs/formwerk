@@ -482,10 +482,20 @@ export default function FieldList( {
 			key={ field.id }
 			field={ field }
 			index={ index }
-			canMoveUp={ index > 0 }
+			// A hidden field stays in the first step: it only moves within it.
+			canMoveUp={
+				index > 0 &&
+				! (
+					field.type === 'hidden' &&
+					inSteps &&
+					fields[ index - 1 ].step !== field.step
+				)
+			}
 			canMoveDown={
-				index < fields.length - 1 ||
-				( inSteps && field.step !== steps[ steps.length - 1 ].id )
+				field.type === 'hidden' && inSteps
+					? fields[ index + 1 ]?.step === field.step
+					: index < fields.length - 1 ||
+					  ( inSteps && field.step !== steps[ steps.length - 1 ].id )
 			}
 			isSelected={ field.id === selectedId }
 			hasError={

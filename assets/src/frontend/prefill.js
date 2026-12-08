@@ -3,32 +3,11 @@
  * form allows it for that field. Done here and not on the server, so a cached page never
  * carries the values of another visitor. The server checks every value again.
  */
-import { cleanAnswer } from '../shared/conditions';
+import { prefillValue } from '../shared/values';
 
 // Same limit as Validator::MAX_TEXT / MAX_TEXTAREA on the server.
 const MAX_TEXT = 500;
 const MAX_TEXTAREA = 10000;
-
-// Values a field of these types accepts; others keep what they have. The same checks as the
-// Validator on the server, as far as they matter before anything is typed.
-const ACCEPTS = {
-	date: ( value ) => {
-		const part = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec( value );
-		if ( ! part ) {
-			return false;
-		}
-		const date = new Date(
-			Date.UTC( +part[ 1 ], part[ 2 ] - 1, +part[ 3 ] )
-		);
-		return (
-			date.getUTCDate() === +part[ 3 ] &&
-			date.getUTCMonth() === part[ 2 ] - 1
-		);
-	},
-	time: ( value ) => /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test( value ),
-	number: ( value ) => /^-?[0-9]+([.,][0-9]+)?$/.test( value ),
-	email: ( value ) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test( value ),
-};
 
 /**
  * Type of a field, from its class formwerk-field--<type>.
@@ -54,17 +33,22 @@ function fill( field, raw ) {
 	const type = typeOf( field );
 	const controls = [ ...field.querySelectorAll( 'input, select, textarea' ) ];
 	const first = controls[ 0 ];
-	const value =
-		type === 'textarea'
-			? raw.trim()
-			: cleanAnswer(
-					type,
-					raw.replace( /[\u0000-\u001F\u007F]+/g, ' ' ).trim()
-			  );
-	if ( ! first || ! type || value === '' ) {
-		return;
-	}
-	if ( ACCEPTS[ type ] && ! ACCEPTS[ type ]( value ) ) {
+	const value = first
+		? prefillValue(
+				type,
+				raw,
+				controls
+					.map( ( control ) =>
+						control.tagName === 'SELECT'
+							? [ ...control.options ].map(
+									( item ) => item.value
+							  )
+							: control.value
+					)
+					.flat()
+		  )
+		: null;
+	if ( ! type || value === null ) {
 		return;
 	}
 	if ( type === 'radio' ) {

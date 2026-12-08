@@ -107,13 +107,22 @@ export function sourcesFor( fields, target, step = null, steps = null ) {
 		);
 		return fields.filter(
 			( field ) =>
-				hasValue( field.type ) && order[ field.step ] < step.index
+				hasValue( field.type ) &&
+				( field.type === 'hidden' || order[ field.step ] < step.index )
 		);
 	}
+	// Hidden fields have no condition and are always sent: every rule may look at them.
+	const hidden = fields.filter(
+		( field ) => field.type === 'hidden' && field.id !== target?.id
+	);
 	const index = fields.findIndex( ( field ) => field.id === target.id );
-	return fields
+	const before = fields
 		.slice( 0, Math.max( 0, index ) )
 		.filter( ( field ) => hasValue( field.type ) );
+	return [
+		...before,
+		...hidden.filter( ( field ) => ! before.includes( field ) ),
+	];
 }
 
 /**

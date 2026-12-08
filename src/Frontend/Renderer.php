@@ -271,9 +271,8 @@ final class Renderer {
 			$value = (string) $source['option_labels'][ $index ];
 		} elseif ( 'date' === $type && '' !== $value ) {
 			$value = (string) mysql2date( (string) get_option( 'date_format' ), $value );
-		} elseif ( 'time' === $type && '' !== $value ) {
-			$value = (string) mysql2date( (string) get_option( 'time_format' ), '2000-01-01 ' . $value . ':00' );
 		}
+		// Times stay as 14:30: clear in every language, and the same as in the error messages.
 		$choice = Schema::has_options( $type );
 
 		switch ( $op ) {

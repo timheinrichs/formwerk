@@ -632,6 +632,7 @@ final class SchemaTest extends TestCase {
 		$result = Schema::normalize( array( $field + array( 'label' => 'Feld' ) ) );
 
 		$this->assertSame( 'default_invalid', $result['errors'][0]['code'] ?? null );
+		$this->assertNotSame( '', $result['errors'][0]['reason'] ?? '' );
 	}
 
 	public function test_a_valid_option_is_a_valid_default(): void {

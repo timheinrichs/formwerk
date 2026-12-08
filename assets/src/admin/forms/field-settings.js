@@ -5,6 +5,7 @@ import {
 	TextareaControl,
 	ToggleControl,
 } from '@wordpress/components';
+import { createInterpolateElement, useRef } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import ConditionsEditor, { sourcesFor } from './conditions-editor';
@@ -74,22 +75,21 @@ function WidthChoice( { id, value, onChange } ) {
 }
 
 // The default of a choice field follows its option: renamed with it, emptied when the
-// option is removed or lines are added or removed around it. While a line is being retyped it stays, so it can follow the new text.
-function followDefault( field, options ) {
-	const value = field.default || '';
-	if ( ! value || options.includes( value ) ) {
-		return value;
+// option is removed or lines are added or removed. `before` are the options of the last
+// version without an empty line, so a line can be cleared and typed anew.
+function followDefault( value, before, after ) {
+	if ( ! value || after.includes( value ) ) {
+		return value || '';
 	}
-	const index = field.options.indexOf( value );
-	// Only a renamed line keeps its place; with lines added or removed it is gone.
-	if ( index < 0 || options.length !== field.options.length ) {
+	const index = before.indexOf( value );
+	if ( index < 0 || before.length !== after.length ) {
 		return '';
 	}
-	return options[ index ].trim() === '' ? value : options[ index ];
+	return after[ index ].trim() === '' ? value : after[ index ];
 }
 
 // Value a field starts with, and whether the address of the page may set it.
-function PrefillSettings( { field, error, errorHelp, onChange } ) {
+function PrefillSettings( { field, error, errorHelp, formId, onChange } ) {
 	const id = `formwerk-field-${ field.id }-default`;
 	const set = ( key ) => ( value ) =>
 		onChange( { ...field, [ key ]: value } );
@@ -127,6 +127,11 @@ function PrefillSettings( { field, error, errorHelp, onChange } ) {
 				{ ...common }
 				options={ [
 					{ value: '', label: __( 'None', 'formwerk' ) },
+					// While its option is being retyped, the default is still shown.
+					...( field.default &&
+					! field.options.includes( field.default )
+						? [ { value: field.default, label: field.default } ]
+						: [] ),
 					...field.options
 						.filter( ( option ) => option.trim() )
 						.map( ( option ) => ( {
@@ -171,13 +176,16 @@ function PrefillSettings( { field, error, errorHelp, onChange } ) {
 			name
 		);
 	} else if ( name ) {
-		prefillHelp = sprintf(
-			/* translators: %s: example address part, like ?course=Basics */
-			__(
-				'Links can fill in this field, for example a link to the page with %s at the end. Needs JavaScript in the browser.',
-				'formwerk'
+		prefillHelp = createInterpolateElement(
+			sprintf(
+				/* translators: %s: example end of a page address, like ?course=value */
+				__(
+					'Links can fill in this field: add <code>%s</code> to the address of the page. Does not work if JavaScript is switched off in the browser.',
+					'formwerk'
+				),
+				`?${ name }=${ __( 'value', 'formwerk' ) }`
 			),
-			`?${ name }=…`
+			{ code: <code className="formwerk-code-nowrap" /> }
 		);
 	}
 	return (
@@ -188,25 +196,33 @@ function PrefillSettings( { field, error, errorHelp, onChange } ) {
 				</h3>
 			) }
 			{ control }
-			<ToggleControl
-				__nextHasNoMarginBottom
-				label={ __(
-					'Take the value from the page address',
-					'formwerk'
-				) }
-				checked={ Boolean( field.prefill ) }
-				onChange={ set( 'prefill' ) }
-				id={ `formwerk-field-${ field.id }-prefill` }
-				className={ prefillError ? 'formwerk-has-error' : undefined }
-				help={ prefillHelp }
-			/>
+			{ /* The wrapper carries the ID errors jump to; the toggle keeps its own, which its label points at. */ }
+			<div id={ `formwerk-field-${ field.id }-prefill` }>
+				<ToggleControl
+					__nextHasNoMarginBottom
+					label={ __(
+						'Take the value from the page address',
+						'formwerk'
+					) }
+					checked={ Boolean( field.prefill ) }
+					// Stays possible to switch off, for forms that have it on already.
+					disabled={ reserved && ! field.prefill }
+					onChange={ set( 'prefill' ) }
+					className={
+						prefillError ? 'formwerk-has-error' : undefined
+					}
+					help={ prefillHelp }
+				/>
+			</div>
 			{ name && (
 				<p className="formwerk-hint">
 					{ __(
 						'On a page, the shortcode can set the value too:',
 						'formwerk'
 					) }{ ' ' }
-					<code>{ `[formwerk id="…" ${ name }="…"]` }</code>
+					<code className="formwerk-code-nowrap">{ `[formwerk id="${
+						formId > 0 ? formId : '…'
+					}" ${ name }="${ __( 'value', 'formwerk' ) }"]` }</code>
 				</p>
 			) }
 		</>
@@ -218,8 +234,14 @@ export default function FieldSettings( {
 	error,
 	steps = null,
 	fields = [],
+	formId = 0,
 	onChange,
 } ) {
+	// Options of the last version without an empty line, for the default to follow.
+	const lastOptions = useRef( null );
+	if ( field && lastOptions.current?.id !== field.id ) {
+		lastOptions.current = { id: field.id, options: field.options };
+	}
 	if ( ! field ) {
 		return (
 			<p className="formwerk-intro">
@@ -282,10 +304,16 @@ export default function FieldSettings( {
 			'formwerk'
 		);
 	} else if ( isHidden ) {
-		labelHelp = __(
-			'Visitors do not see this field. The label names the value in emails, submissions and the CSV export.',
-			'formwerk'
-		);
+		labelHelp =
+			steps && steps.length > 1
+				? __(
+						'Visitors do not see this field. The label names the value in emails, submissions and the CSV export. It always belongs to step 1, so its value is always sent.',
+						'formwerk'
+				  )
+				: __(
+						'Visitors do not see this field. The label names the value in emails, submissions and the CSV export.',
+						'formwerk'
+				  );
 	} else if ( field.type === 'heading' ) {
 		labelHelp = __(
 			'Shown as a heading between the fields. May stay empty if you only need the text below.',
@@ -333,11 +361,28 @@ export default function FieldSettings( {
 					value={ field.options.join( '\n' ) }
 					onChange={ ( value ) => {
 						const options = value.split( '\n' );
-						onChange( {
-							...field,
-							options,
-							default: followDefault( field, options ),
-						} );
+						const before = lastOptions.current.options;
+						const next = followDefault(
+							field.default,
+							before,
+							options
+						);
+						if ( options.every( ( option ) => option.trim() ) ) {
+							lastOptions.current = { id: field.id, options };
+						}
+						if ( field.default && ! next ) {
+							speak(
+								sprintf(
+									/* translators: %s: removed default value. */
+									__(
+										'The default value “%s” no longer exists and was removed.',
+										'formwerk'
+									),
+									field.default
+								)
+							);
+						}
+						onChange( { ...field, options, default: next } );
 					} }
 					className={
 						optionsError ? 'formwerk-has-error' : undefined
@@ -356,6 +401,7 @@ export default function FieldSettings( {
 					field={ field }
 					error={ error }
 					errorHelp={ errorHelp }
+					formId={ formId }
 					onChange={ onChange }
 				/>
 			) }
@@ -478,6 +524,7 @@ export default function FieldSettings( {
 					field={ field }
 					error={ error }
 					errorHelp={ errorHelp }
+					formId={ formId }
 					onChange={ onChange }
 				/>
 			) }

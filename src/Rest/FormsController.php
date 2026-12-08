@@ -359,6 +359,34 @@ final class FormsController {
 	}
 
 	/**
+	 * What is wrong with a default value, worded for the kind of field.
+	 *
+	 * @param string $reason Error code from the validator.
+	 */
+	private static function default_message( string $reason ): string {
+		switch ( $reason ) {
+			case 'option_invalid':
+				return __( 'The default value is not one of the options. Choose an option, or “None”.', 'formwerk' );
+			case 'email_invalid':
+				return __( 'The default value is not an email address. Enter one like name@example.com, or leave it empty.', 'formwerk' );
+			case 'url_invalid':
+				return __( 'The default value is not a web address. Enter one like www.example.com, or leave it empty.', 'formwerk' );
+			case 'tel_invalid':
+				return __( 'The default value is not a phone number. Enter one using digits, like 0221 123456, or leave it empty.', 'formwerk' );
+			case 'number_invalid':
+				return __( 'The default value is not a number. Enter one like 18 or 2.5, or leave it empty.', 'formwerk' );
+			case 'date_invalid':
+				return __( 'The default value is not a date. Choose a date, or leave it empty.', 'formwerk' );
+			case 'time_invalid':
+				return __( 'The default value is not a time. Enter one like 14:30, or leave it empty.', 'formwerk' );
+			case 'too_long':
+				return __( 'The default value is too long. Shorten it.', 'formwerk' );
+		}
+
+		return __( 'The default value does not fit this field. Correct it, or leave it empty.', 'formwerk' );
+	}
+
+	/**
 	 * Says what is wrong and what to do about it.
 	 *
 	 * @param array<string, mixed> $error Error from the repository.
@@ -396,7 +424,7 @@ final class FormsController {
 			case 'prefill_reserved':
 				return __( 'WordPress itself reads this field name from page addresses, so links cannot fill in the field. Switch off “Take the value from the page address”; the shortcode and the block can still fill it in.', 'formwerk' );
 			case 'default_invalid':
-				return __( 'The default value does not fit this field. Correct it or leave it empty; for a choice, pick one of the options.', 'formwerk' );
+				return self::default_message( (string) ( $error['reason'] ?? '' ) );
 			case 'condition_option':
 				return __( 'A condition uses an option that no longer exists. Choose one of the current options.', 'formwerk' );
 			case 'too_many_fields':

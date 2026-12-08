@@ -920,3 +920,8 @@ $error: #cc1818;
 		background: #f6f7f7;
 	}
 }
+
+// Address parts and shortcodes stay in one piece instead of breaking after "?".
+.formwerk-code-nowrap {
+	white-space: nowrap;
+}

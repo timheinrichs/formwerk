@@ -426,8 +426,16 @@ export default function Builder( {
 	};
 
 	const addField = ( type, stepId = null ) => {
+		const created = createField( type );
+		// Hidden fields are never seen, so two of them must not share a label in the list.
+		if ( type === 'hidden' ) {
+			const labels = form.fields.map( ( item ) => item.label );
+			for ( let number = 2; labels.includes( created.label ); number++ ) {
+				created.label = `${ createField( type ).label } ${ number }`;
+			}
+		}
 		const field = {
-			...createField( type ),
+			...created,
 			// A hidden field always belongs to the first step, so its value is always sent.
 			step:
 				( type === 'hidden' ? form.steps?.[ 0 ]?.id : stepId ) ||
@@ -452,6 +460,19 @@ export default function Builder( {
 		}
 		selectField( field.id );
 		dropErrors( ( error ) => error.code === 'fields_required' );
+		if (
+			type === 'hidden' &&
+			inSteps &&
+			stepId &&
+			stepId !== form.steps[ 0 ]?.id
+		) {
+			speak(
+				__(
+					'Hidden fields always belong to step 1, so their value is always sent. The field was added there.',
+					'formwerk'
+				)
+			);
+		}
 		// Put the cursor into the label, so the default can be overwritten at once.
 		window.setTimeout( () => {
 			const input = document.getElementById(
@@ -1090,6 +1111,7 @@ export default function Builder( {
 															: null
 													}
 													fields={ form.fields }
+													formId={ form.id }
 													onChange={ updateField }
 												/>
 											</>

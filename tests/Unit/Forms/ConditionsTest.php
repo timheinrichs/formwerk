@@ -331,4 +331,26 @@ final class ConditionsTest extends TestCase {
 		$this->assertTrue( Conditions::visible( $fields, array(), array( 'source' => 'newsletter' ), false )['fields']['code'] );
 		$this->assertFalse( Conditions::visible( $fields, array(), array( 'source' => 'website' ), false )['fields']['code'] );
 	}
+
+	public function test_a_hidden_field_is_a_source_wherever_it_is(): void {
+		$fields = Schema::normalize(
+			array(
+				array(
+					'id'         => 'code',
+					'type'       => 'text',
+					'label'      => 'Code',
+					'conditions' => array( 'rules' => array( self::rule( 'source', 'is', 'newsletter' ) ) ),
+				),
+				array(
+					'id'    => 'source',
+					'type'  => 'hidden',
+					'label' => 'Source',
+				),
+			)
+		)['fields'];
+
+		$this->assertSame( array(), Conditions::errors( $fields, array(), false ) );
+		$this->assertTrue( Conditions::visible( $fields, array(), array( 'source' => 'newsletter' ), false )['fields']['code'] );
+		$this->assertFalse( Conditions::visible( $fields, array(), array(), false )['fields']['code'] );
+	}
 }

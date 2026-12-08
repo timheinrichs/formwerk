@@ -14,8 +14,10 @@ import {
 	TextControl,
 } from '@wordpress/components';
 import { useEffect, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import ServerSideRender from '@wordpress/server-side-render';
+
+import { prefillValue } from '../shared/values';
 
 // Same list as Schema::PREFILL_TYPES.
 const PREFILL_TYPES = [
@@ -80,10 +82,39 @@ function PrefillPanel( { formId, values, onChange } ) {
 				) }
 			</p>
 			{ fields.map( ( field ) => {
+				const value = values?.[ field.name ] || '';
+				const unfit =
+					value !== '' &&
+					prefillValue( field.type, value, field.options ) === null;
+				const notes = [];
+				if ( field.type === 'hidden' ) {
+					notes.push( __( 'Hidden field.', 'formwerk' ) );
+				}
+				if ( unfit ) {
+					notes.push(
+						__(
+							'This value does not fit the field and is not used.',
+							'formwerk'
+						)
+					);
+				} else if (
+					field.default &&
+					! [ 'select', 'radio' ].includes( field.type )
+				) {
+					notes.push(
+						sprintf(
+							/* translators: %s: default value of a field. */
+							__( 'Default value: %s', 'formwerk' ),
+							field.default
+						)
+					);
+				}
 				const common = {
 					label: field.label || field.name,
-					value: values?.[ field.name ] || '',
+					value,
 					onChange: set( field.name ),
+					help: notes.join( ' ' ) || undefined,
+					className: unfit ? 'formwerk-has-error' : undefined,
 					__nextHasNoMarginBottom: true,
 					__next40pxDefaultSize: true,
 				};
@@ -95,7 +126,16 @@ function PrefillPanel( { formId, values, onChange } ) {
 							options={ [
 								{
 									value: '',
-									label: __( 'Default', 'formwerk' ),
+									label: field.default
+										? sprintf(
+												/* translators: %s: default value of a field. */
+												__(
+													'Default value: %s',
+													'formwerk'
+												),
+												field.default
+										  )
+										: __( 'None', 'formwerk' ),
 								},
 								...field.options.map( ( option ) => ( {
 									value: option,
@@ -116,7 +156,6 @@ function PrefillPanel( { formId, values, onChange } ) {
 								? field.type
 								: 'text'
 						}
-						placeholder={ field.default || undefined }
 					/>
 				);
 			} ) }

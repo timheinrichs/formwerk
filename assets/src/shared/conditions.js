@@ -182,7 +182,13 @@ export function visibility( fields, steps, answers ) {
 	const types = Object.fromEntries(
 		fields.map( ( field ) => [ field.id, field.type ] )
 	);
+	// Hidden fields are always sent, so their answer counts from the start, as on the server.
 	const given = {};
+	fields.forEach( ( field ) => {
+		if ( field.type === 'hidden' ) {
+			given[ field.id ] = answers[ field.id ] ?? '';
+		}
+	} );
 	const answerOf = ( rule ) => [ types[ rule.field ], given[ rule.field ] ];
 	const shown = { fields: {}, steps: {} };
 	( steps || [] ).forEach( ( step ) => {

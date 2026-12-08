@@ -226,8 +226,9 @@ final class Schema {
 				$field['default']          = is_string( $default ) ? $default : '';
 				if ( '' !== $problem && '' !== $field['default'] ) {
 					$errors[] = array(
-						'field' => $id,
-						'code'  => 'default_invalid',
+						'field'  => $id,
+						'code'   => 'default_invalid',
+						'reason' => $problem,
 					);
 				}
 			}

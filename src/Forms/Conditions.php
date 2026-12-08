@@ -109,6 +109,8 @@ final class Conditions {
 	 * it compares in a way the field does not allow, or without a value.
 	 *
 	 * Rules only look backwards, so conditions can never depend on each other in a circle.
+	 * Hidden fields are the exception: they have no condition themselves and are always sent,
+	 * so any field may look at them, wherever they are in the list.
 	 *
 	 * @param array<int, array<string, mixed>> $fields   Normalised fields, in the order of the form.
 	 * @param array<int, array<string, mixed>> $steps    Normalised steps.
@@ -118,7 +120,7 @@ final class Conditions {
 	 */
 	public static function errors( array $fields, array $steps, bool $in_steps ): array {
 		$errors = array();
-		$before = array();
+		$before = self::hidden_fields( $fields );
 		$index  = array_flip( array_column( $steps, 'id' ) );
 		foreach ( $fields as $field ) {
 			$code = self::problem( $field['conditions'] ?? self::none(), $before );
@@ -138,7 +140,7 @@ final class Conditions {
 					$fields,
 					static fn( array $field ): bool => ( $index[ $field['step'] ] ?? PHP_INT_MAX ) < $index[ $step['id'] ]
 				);
-				$code    = self::problem( $step['conditions'] ?? self::none(), array_column( $earlier, null, 'id' ) );
+				$code    = self::problem( $step['conditions'] ?? self::none(), array_column( $earlier, null, 'id' ) + self::hidden_fields( $fields ) );
 				if ( '' !== $code ) {
 					$errors[] = array(
 						'path' => 'steps',
@@ -168,7 +170,11 @@ final class Conditions {
 			'fields' => array(),
 			'steps'  => array(),
 		);
-		$answers    = array();
+		// Hidden fields are always shown and sent, so their answer counts from the start.
+		$answers = array();
+		foreach ( self::hidden_fields( $fields ) as $id => $field ) {
+			$answers[ $id ] = $values[ $field['name'] ] ?? '';
+		}
 		foreach ( $fields as $field ) {
 			$step = (string) ( $field['step'] ?? '' );
 			if ( $in_steps && ! isset( $shown['steps'][ $step ] ) ) {
@@ -206,6 +212,17 @@ final class Conditions {
 		$visible  = self::visible( $form['fields'], $form['steps'] ?? array(), $values, $in_steps )['fields'];
 
 		return array_values( array_filter( $form['fields'], static fn( array $field ): bool => $visible[ $field['id'] ] ?? true ) );
+	}
+
+	/**
+	 * The hidden fields of a form, by ID.
+	 *
+	 * @param array<int, array<string, mixed>> $fields Fields.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function hidden_fields( array $fields ): array {
+		return array_column( array_filter( $fields, static fn( array $field ): bool => 'hidden' === ( $field['type'] ?? '' ) ), null, 'id' );
 	}
 
 	/**
