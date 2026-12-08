@@ -54,8 +54,12 @@ formwerk macht Datenverlust durch Fehlkonfiguration unmöglich, statt davor zu w
 
 ## Capabilities and Constraints
 
-- **Feldtypen:** Text, E-Mail, Telefon, Zahl, Datum, Textbereich, Auswahl, Radio, Checkboxen, Einwilligung,
-  Zwischenüberschrift/Hinweistext.
+- **Feldtypen:** Text, E-Mail, Telefon, Webadresse, Zahl, Datum, Uhrzeit, Textbereich, Auswahl, Radio,
+  Checkboxen, Einwilligung, verstecktes Feld, Zwischenüberschrift/Hinweistext.
+- **Vorbelegung (ab 0.8.0):** Vorgabewert pro Feld, Werte per Shortcode-Attribut oder in der Block-Seitenleiste,
+  und, pro Feld freigeschaltet, aus der Seitenadresse (im Browser, damit Seiten-Caches keine fremden Werte
+  ausliefern). Einwilligung und Checkboxen lassen sich nicht vorbelegen. Versteckte Felder gehören immer zu
+  Schritt 1 und dürfen überall als Quelle für Bedingungen dienen.
 - **Builder:** Feldliste mit Drag-and-drop, Einstellungen pro Feld, Live-Vorschau. Bereiche: Felder,
   Benachrichtigung, Bestätigung, Meldungen.
 - **Absenden:** mit JavaScript ohne Neuladen und mit Fehlern am Feld; ohne JavaScript über einen normalen
