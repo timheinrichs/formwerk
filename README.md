@@ -137,6 +137,19 @@ and the server applies the same rules when the form is sent. Removing a field th
 place, marked: the form cannot be saved until it points at another field, or until **Undo** brings the field back.
 A confirmation email whose address field was hidden is not sent, also not later from the submission.
 
+### Routing by answers
+
+In the **Notification** tab, **Routing by answers** sends the notification to other addresses depending on what a
+visitor chose, for example to accounts@example.com when "Topic" is "Invoice". Each routing has one or more fixed
+email addresses and rules like a condition; a rule may look at any field with an answer, wherever it is in the form.
+Every routing whose rules apply gets the email, each address once. The addresses under **Send to** get it only when
+no routing applies, so they also catch everything the rules do not cover. A field that a condition hid counts as
+empty. A form can have up to 20 routings. Replies to the confirmation email go to the first address that received
+the notification.
+
+The submission details show where the notification was last sent (or was meant to go, if sending failed). Sending
+it again uses the recipients and routings as they are now.
+
 ### Filling in fields in advance
 
 Text, email, phone, web address, number, date, time, dropdown, options and hidden fields can start with a value.
@@ -209,7 +222,9 @@ administrators; on a multisite network, with network administrators.
 
 People who build forms but are not administrators can only send notifications to the addresses listed under
 **Allowed recipients** on the same page (a whole domain as `@example.com`), and to the site's administration address.
-So they cannot send submissions to themselves. Recipients that a form already has may stay.
+So they cannot send submissions to themselves. This also applies to every routing. A list of addresses that a form
+already has may stay as it is, under **Send to** or in a routing; changing it, or moving an address into another
+list, needs allowed addresses.
 
 ### Confirmation email
 
@@ -265,9 +280,9 @@ define( 'FORMWERK_SMTP_PASSWORD', '…' );
 
 - **Password.** Stored encrypted in the database. The key is derived from the security keys in `wp-config.php`, so
   a database dump alone does not reveal it. The password is never sent back to the browser.
-- **Submissions.** All answers, the form's name, the page address and the language are stored in the table
-  `{prefix}formwerk_submissions` until the retention period ends or you delete them. Deleting a form keeps its
-  submissions. Connection and confirmation addresses are not stored for the limits; they are counted as salted
+- **Submissions.** All answers, the form's name, the page address, the language and the addresses the notification
+  was last sent to are stored in the table `{prefix}formwerk_submissions` until the retention period ends or you delete
+  them. Deleting a form keeps its submissions. Connection and confirmation addresses are not stored for the limits; they are counted as salted
   hashes for at most an hour. Submissions take part in the WordPress tools "Export Personal Data" and "Erase
   Personal Data" (found by the address in an email field), and Formwerk suggests a paragraph for the privacy policy.
 - **Email log.** Keeps failed emails and test results: time, recipient addresses, subject and error message. At most

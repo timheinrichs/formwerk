@@ -80,6 +80,11 @@ formwerk macht Datenverlust durch Fehlkonfiguration unmöglich, statt davor zu w
 - **Formulare in Schritten** (seit 0.5.0): Weiter/Zurück mit Prüfung pro Schritt; ohne JS alle Schritte untereinander.
 - **Bedingungen** (seit 0.6.0): Felder und Schritte nur zeigen, wenn frühere Antworten passen (mehrere Regeln,
   „alle“ oder „mindestens eine“). Ausgeblendetes ist nie Pflicht und wird weder gespeichert noch gemailt.
+- **Weiterleiten nach Antworten** (seit 0.9.0): Die Benachrichtigung geht abhängig von den Antworten an andere
+  feste Adressen (gleiche Regeln wie bei Bedingungen, höchstens 20 Weiterleitungen). Alle zutreffenden
+  Weiterleitungen bekommen sie; „Senden an“ ist der Fallback, wenn keine greift. Bei der Einsendung steht, an wen
+  sie zuletzt ging. Nicht-Admins dürfen eine vorhandene Adressliste unverändert lassen, neue oder geänderte Listen
+  brauchen erlaubte Adressen.
 - **Nicht in v1:** Datei-Uploads, Zahlungen.
 - **Lizenz:** GPL-2.0-or-later (bestätigt am 2026-11-12).
 - **Zugriff** (seit 0.7.0): Admins legen unter „Formwerk → Zugriff“ fest, welche Rollen Formulare bauen und welche
