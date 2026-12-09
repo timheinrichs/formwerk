@@ -1,11 +1,13 @@
 import { speak } from '@wordpress/a11y';
 import { Button, TextControl, TextareaControl } from '@wordpress/components';
+import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import ConditionsEditor, {
 	conditionProblem,
 	routeRule,
 	routeSources,
+	summarize,
 } from './conditions-editor';
 
 import {
@@ -47,6 +49,32 @@ const focusLater = ( id ) =>
 	}, 80 );
 
 /**
+ * A routing in a few words, for its collapsed form: accounts@example.com when “Topic” is “Invoice”.
+ *
+ * @param {Object}   route  Routing: { to, conditions }.
+ * @param {Object[]} fields All fields.
+ * @return {string} Summary.
+ */
+function routeSummary( route, fields ) {
+	const [ first, ...others ] = route.to.split( /[,;\s]+/ ).filter( Boolean );
+	let to = first || __( 'No address yet', 'formwerk' );
+	if ( others.length ) {
+		to = sprintf(
+			/* translators: 1: first email address, 2: number of further addresses. */
+			__( '%1$s and %2$d more', 'formwerk' ),
+			first,
+			others.length
+		);
+	}
+	return sprintf(
+		/* translators: 1: email addresses, like accounts@example.com; 2: rules, like “Topic” is “Invoice”. */
+		__( '%1$s when %2$s', 'formwerk' ),
+		to,
+		summarize( route.conditions, fields ) || __( 'No rule yet', 'formwerk' )
+	);
+}
+
+/**
  * Routings: further recipients that depend on the answers. Every routing whose rules apply
  * gets the email; “Send to” gets it only when none applies.
  *
@@ -70,6 +98,36 @@ function Routes( { routes, fields, errors, onChange } ) {
 	const general = errors.find(
 		( error ) => error.route === undefined || error.route === null
 	)?.message;
+	const hasErrorAt = ( index ) =>
+		!! (
+			errorOf( index, true ) ||
+			errorOf( index, false ) ||
+			conditionProblem( routes[ index ], sources, fields, true )
+		);
+	// Opened by hand. A routing with an error is open regardless, and stays so (see below).
+	const [ open, setOpen ] = useState( () => new Set() );
+	const isOpenAt = ( index ) => open.has( index ) || hasErrorAt( index );
+	const errorKey = routes.map( ( _, index ) => hasErrorAt( index ) ).join();
+	useEffect( () => {
+		const failing = errorKey
+			.split( ',' )
+			.flatMap( ( failed, index ) =>
+				failed === 'true' ? [ index ] : []
+			);
+		setOpen( ( current ) =>
+			failing.every( ( index ) => current.has( index ) )
+				? current
+				: new Set( [ ...current, ...failing ] )
+		);
+	}, [ errorKey ] );
+	const toggle = ( index ) =>
+		setOpen( ( current ) => {
+			const next = new Set( current );
+			if ( ! next.delete( index ) ) {
+				next.add( index );
+			}
+			return next;
+		} );
 	const full = routes.length >= MAX_ROUTES;
 	const addHints = [
 		! sources.length && 'formwerk-mail-route-no-sources',
@@ -91,12 +149,24 @@ function Routes( { routes, fields, errors, onChange } ) {
 				conditions: { mode: 'all', rules: [ routeRule( sources ) ] },
 			},
 		] );
+		setOpen( ( current ) => new Set( [ ...current, routes.length ] ) );
 		focusLater( `formwerk-mail-route-${ routes.length }-to` );
 	};
 
 	const removeRoute = ( index ) => {
 		const next = routes.filter( ( _, position ) => position !== index );
 		onChange( next );
+		// Those behind the removed one move up.
+		setOpen(
+			( current ) =>
+				new Set(
+					[ ...current ]
+						.filter( ( position ) => position !== index )
+						.map( ( position ) =>
+							position > index ? position - 1 : position
+						)
+				)
+		);
 		speak(
 			sprintf(
 				/* translators: %d: number of the routing. */
@@ -104,12 +174,15 @@ function Routes( { routes, fields, errors, onChange } ) {
 				index + 1
 			)
 		);
+		// Focus goes to the routing now at this place: its field, or its toggle when collapsed.
+		const target = Math.min( index, next.length - 1 );
 		focusLater(
 			next.length
-				? `formwerk-mail-route-${ Math.min(
-						index,
-						next.length - 1
-				  ) }-to`
+				? `formwerk-mail-route-${ target }-${
+						isOpenAt( target >= index ? target + 1 : target )
+							? 'to'
+							: 'toggle'
+				  }`
 				: 'formwerk-mail-route-add'
 		);
 	};
@@ -147,16 +220,14 @@ function Routes( { routes, fields, errors, onChange } ) {
 				const addressError = errorOf( index, true );
 				const conditionError = errorOf( index, false );
 				const id = `formwerk-mail-route-${ index }`;
-				const hasError =
-					addressError ||
-					conditionError ||
-					conditionProblem( route, sources, fields, true );
+				const hasError = hasErrorAt( index );
+				const isOpen = isOpenAt( index );
 				return (
 					<fieldset
 						key={ index }
 						className={ `formwerk-route${
 							hasError ? ' has-error' : ''
-						}` }
+						}${ isOpen ? '' : ' is-collapsed' }` }
 					>
 						<legend className="formwerk-route__legend">
 							{ sprintf(
@@ -165,44 +236,80 @@ function Routes( { routes, fields, errors, onChange } ) {
 								index + 1
 							) }
 						</legend>
-						<TextControl
-							{ ...controlProps }
-							{ ...errorState( addressError ) }
-							id={ `${ id }-to` }
-							label={ __( 'Email addresses', 'formwerk' ) }
-							value={ route.to }
-							onChange={ ( to ) =>
-								setRoute( index, { ...route, to } )
-							}
-							type="text"
-							inputMode="email"
-							autoComplete="off"
-							spellCheck={ false }
-							help={ helpOrError( addressError, addressHelp() ) }
-						/>
-						<ConditionsEditor
-							id={ `${ id }-condition` }
-							condition={ route.conditions }
-							sources={ sources }
-							fields={ fields }
-							forRoute
-							error={ conditionError }
-							onChange={ ( conditions ) =>
-								setRoute( index, { ...route, conditions } )
-							}
-						/>
-						<Button
-							className="formwerk-route__remove"
-							variant="link"
-							isDestructive
-							onClick={ () => removeRoute( index ) }
-						>
-							{ sprintf(
-								/* translators: %d: number of the routing. */
-								__( 'Remove routing %d', 'formwerk' ),
-								index + 1
-							) }
-						</Button>
+						<div className="formwerk-route__head">
+							<Button
+								id={ `${ id }-toggle` }
+								className="formwerk-route__toggle"
+								variant="tertiary"
+								icon={
+									isOpen ? 'arrow-up-alt2' : 'arrow-down-alt2'
+								}
+								iconPosition="right"
+								aria-expanded={ isOpen }
+								aria-controls={ `${ id }-panel` }
+								// An error keeps the routing open until it is fixed.
+								disabled={ !! hasError }
+								accessibleWhenDisabled
+								onClick={ () => toggle( index ) }
+								__next40pxDefaultSize
+							>
+								{ routeSummary( route, fields ) }
+							</Button>
+							<Button
+								className="formwerk-route__remove"
+								variant="link"
+								isDestructive
+								onClick={ () => removeRoute( index ) }
+							>
+								{ sprintf(
+									/* translators: %d: number of the routing. */
+									__( 'Remove routing %d', 'formwerk' ),
+									index + 1
+								) }
+							</Button>
+						</div>
+						{ isOpen && (
+							<div
+								className="formwerk-route__panel"
+								id={ `${ id }-panel` }
+							>
+								<TextControl
+									{ ...controlProps }
+									{ ...errorState( addressError ) }
+									id={ `${ id }-to` }
+									label={ __(
+										'Email addresses',
+										'formwerk'
+									) }
+									value={ route.to }
+									onChange={ ( to ) =>
+										setRoute( index, { ...route, to } )
+									}
+									type="text"
+									inputMode="email"
+									autoComplete="off"
+									spellCheck={ false }
+									help={ helpOrError(
+										addressError,
+										addressHelp()
+									) }
+								/>
+								<ConditionsEditor
+									id={ `${ id }-condition` }
+									condition={ route.conditions }
+									sources={ sources }
+									fields={ fields }
+									forRoute
+									error={ conditionError }
+									onChange={ ( conditions ) =>
+										setRoute( index, {
+											...route,
+											conditions,
+										} )
+									}
+								/>
+							</div>
+						) }
 					</fieldset>
 				);
 			} ) }

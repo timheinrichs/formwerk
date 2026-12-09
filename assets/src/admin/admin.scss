@@ -925,6 +925,11 @@ $error: #cc1818;
 		box-shadow: inset 4px 0 0 $error;
 	}
 
+	&.is-collapsed {
+		gap: 0;
+		padding-bottom: 8px;
+	}
+
 	.formwerk-conditions {
 		margin-bottom: 0;
 	}
@@ -935,8 +940,29 @@ $error: #cc1818;
 	font-weight: 600;
 }
 
-.formwerk-route__remove.components-button {
-	justify-self: start;
+// Summary and "Remove" in one row; "Remove" wraps below on narrow screens.
+.formwerk-route__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px 16px;
+}
+
+.formwerk-route__toggle.components-button {
+	flex: 1 1 16em;
+	justify-content: space-between;
+	height: auto;
+	min-width: 0;
+	padding-left: 0;
+	text-align: start;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.formwerk-route__panel {
+	display: grid;
+	gap: 16px;
 }
 
 .formwerk-step-area__condition {
