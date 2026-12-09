@@ -11,8 +11,9 @@ WordPress-Plugin: Formular-Builder + SMTP. Plan und Phasen stehen in `PLAN.md` (
 | PHP-Lint (WPCS) / Autofix | `composer lint` / `composer lint:fix` |
 | JS bauen / Watch | `npm run build` / `npm start` |
 | JS-/CSS-Lint | `npm run lint:js` / `npm run lint:css` |
+| JS-Tests (reine Funktionen) | `npm run test:js` |
 
-Vor jedem Commit müssen `composer test`, `composer lint`, `npm run lint:js` und `npm run build` grün sein.
+Vor jedem Commit müssen `composer test`, `composer lint`, `npm run lint:js`, `npm run test:js` und `npm run build` grün sein.
 
 ## Aufbau
 
