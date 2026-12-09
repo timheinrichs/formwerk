@@ -48,21 +48,32 @@ const focusLater = ( id ) =>
 		)?.focus();
 	}, 80 );
 
+const SUMMARY_PART_MAX = 80;
+
+const shorten = ( text ) =>
+	text.length > SUMMARY_PART_MAX
+		? `${ text.slice( 0, SUMMARY_PART_MAX ) }…`
+		: text;
+
 /**
  * A routing in a few words, for its collapsed form: accounts@example.com when “Topic” is “Invoice”.
+ * Addresses are split at commas only, like on the server.
  *
  * @param {Object}   route  Routing: { to, conditions }.
  * @param {Object[]} fields All fields.
  * @return {string} Summary.
  */
-function routeSummary( route, fields ) {
-	const [ first, ...others ] = route.to.split( /[,;\s]+/ ).filter( Boolean );
-	let to = first || __( 'No address yet', 'formwerk' );
+export function routeSummary( route, fields ) {
+	const [ first, ...others ] = route.to
+		.split( ',' )
+		.map( ( address ) => address.trim() )
+		.filter( Boolean );
+	let to = first ? shorten( first ) : __( '(no address)', 'formwerk' );
 	if ( others.length ) {
 		to = sprintf(
 			/* translators: 1: first email address, 2: number of further addresses. */
 			__( '%1$s and %2$d more', 'formwerk' ),
-			first,
+			shorten( first ),
 			others.length
 		);
 	}
@@ -70,7 +81,8 @@ function routeSummary( route, fields ) {
 		/* translators: 1: email addresses, like accounts@example.com; 2: rules, like “Topic” is “Invoice”. */
 		__( '%1$s when %2$s', 'formwerk' ),
 		to,
-		summarize( route.conditions, fields ) || __( 'No rule yet', 'formwerk' )
+		shorten( summarize( route.conditions, fields ) ) ||
+			__( '(no rule)', 'formwerk' )
 	);
 }
 
@@ -104,22 +116,38 @@ function Routes( { routes, fields, errors, onChange } ) {
 			errorOf( index, false ) ||
 			conditionProblem( routes[ index ], sources, fields, true )
 		);
-	// Opened by hand. A routing with an error is open regardless, and stays so (see below).
+	// Opened by hand. A routing with an error is open regardless and stays open after the
+	// error is gone, so it does not close under the person's fingers while typing.
 	const [ open, setOpen ] = useState( () => new Set() );
 	const isOpenAt = ( index ) => open.has( index ) || hasErrorAt( index );
-	const errorKey = routes.map( ( _, index ) => hasErrorAt( index ) ).join();
+	const failingKey = routes
+		.flatMap( ( _, index ) => ( hasErrorAt( index ) ? [ index ] : [] ) )
+		.join();
 	useEffect( () => {
-		const failing = errorKey
+		const opened = failingKey
 			.split( ',' )
-			.flatMap( ( failed, index ) =>
-				failed === 'true' ? [ index ] : []
-			);
-		setOpen( ( current ) =>
-			failing.every( ( index ) => current.has( index ) )
-				? current
-				: new Set( [ ...current, ...failing ] )
+			.filter( Boolean )
+			.map( Number )
+			.filter( ( index ) => ! open.has( index ) );
+		if ( ! opened.length ) {
+			return;
+		}
+		setOpen( new Set( [ ...open, ...opened ] ) );
+		speak(
+			opened
+				.map( ( index ) =>
+					sprintf(
+						/* translators: %d: number of the routing. */
+						__(
+							'Routing %d has an error and was opened.',
+							'formwerk'
+						),
+						index + 1
+					)
+				)
+				.join( ' ' )
 		);
-	}, [ errorKey ] );
+	}, [ failingKey, open ] );
 	const toggle = ( index ) =>
 		setOpen( ( current ) => {
 			const next = new Set( current );
@@ -175,6 +203,8 @@ function Routes( { routes, fields, errors, onChange } ) {
 			)
 		);
 		// Focus goes to the routing now at this place: its field, or its toggle when collapsed.
+		// `open` and the errors still describe the list before removal, so the routing that
+		// moved up from `target + 1` is looked up at its old position.
 		const target = Math.min( index, next.length - 1 );
 		focusLater(
 			next.length
@@ -246,14 +276,19 @@ function Routes( { routes, fields, errors, onChange } ) {
 								}
 								iconPosition="right"
 								aria-expanded={ isOpen }
-								aria-controls={ `${ id }-panel` }
+								aria-controls={
+									isOpen ? `${ id }-panel` : undefined
+								}
 								// An error keeps the routing open until it is fixed.
-								disabled={ !! hasError }
-								accessibleWhenDisabled
-								onClick={ () => toggle( index ) }
+								onClick={ () => ! hasError && toggle( index ) }
 								__next40pxDefaultSize
 							>
-								{ routeSummary( route, fields ) }
+								{ hasError
+									? `${ __(
+											'Error:',
+											'formwerk'
+									  ) } ${ routeSummary( route, fields ) }`
+									: routeSummary( route, fields ) }
 							</Button>
 							<Button
 								className="formwerk-route__remove"

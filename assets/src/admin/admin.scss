@@ -951,6 +951,7 @@ $error: #cc1818;
 
 .formwerk-route__toggle.components-button {
 	flex: 1 1 16em;
+	gap: 12px;
 	justify-content: space-between;
 	height: auto;
 	min-width: 0;
@@ -958,6 +959,24 @@ $error: #cc1818;
 	text-align: start;
 	white-space: normal;
 	overflow-wrap: anywhere;
+
+	// Beats the centering of buttons with icon and text: chevron at the edge.
+	&.has-text.has-icon {
+		justify-content: space-between;
+	}
+
+	.has-error & {
+		color: $error;
+		cursor: default;
+	}
+
+	&:hover:not(:disabled) {
+		background: #f0f0f1;
+	}
+}
+
+.formwerk-route__head .formwerk-route__remove.components-button {
+	min-height: 32px;
 }
 
 .formwerk-route__panel {
